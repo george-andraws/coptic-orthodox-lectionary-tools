@@ -124,19 +124,29 @@ rejects an injected one-day conversion error on June 17, 2199, while accepting
 the unmodified control. Full Python runtime remains dominated by real corpus
 integration checks; use focused commands for quick development feedback.
 
-The historical `CalendarArtifactRegressionTests` class still requires
-`LECTIONARY_CALENDAR_BASELINE` pointing to an independently authenticated 1.3.6
-package. Its 16 tests are explicitly skipped without that input; do not substitute
-the current package or regenerate an expected historical baseline. The other
-calendar tests and all current package tests run normally. The suite does not
-establish fresh live-source completeness or replace the separate release gates
-in [the validation plan](LECTIONARY_VALIDATION_PLAN.md).
+The historical `CalendarArtifactRegressionTests` class now runs on every
+`npm test`. Its baseline is the exact published npm tarball
+`@andraws/lectionary-data@1.3.6`, committed as
+`tests/fixtures/lectionary-data-1.3.6.tgz` (2.7 MB). Before any member is read,
+the test checks the archive's SHA-512 against the registry integrity frozen in
+[the 1.3.7 release record](LECTIONARY_1_3_7_RELEASE.md)
+(`sha512-FD4T8t3E…ZtFAag==`). It then extracts only the reverse index,
+Synaxarium and 2026–2028 daily files into a temporary directory. A tampered
+archive fails closed. All 16 tests and 21 subtests run, with no skips, in about
+11 seconds. Do not substitute the current package or regenerate an expected
+historical baseline: the fixture is the published artifact, not a rebuild. The
+suite does not establish fresh live-source completeness or replace the separate
+release gates in [the validation plan](LECTIONARY_VALIDATION_PLAN.md).
 
-For this review, the published 1.3.6 tarball was fetched into a temporary
-directory and its SHA-512 integrity matched the frozen baseline receipt in
-[the 1.3.7 release record](LECTIONARY_1_3_7_RELEASE.md). All 16 optional calendar
-tests then passed, including 21 subtests, in 11.25 seconds. To run them against
-an equivalently authenticated local archive extraction:
+To re-verify the fixture independently against the registry:
+
+```bash
+npm view @andraws/lectionary-data@1.3.6 dist.integrity
+echo "sha512-$(openssl dgst -sha512 -binary tests/fixtures/lectionary-data-1.3.6.tgz | base64)"
+```
+
+`LECTIONARY_CALENDAR_BASELINE` remains available to run the class against a
+different, independently authenticated local extraction:
 
 ```bash
 LECTIONARY_CALENDAR_BASELINE=/absolute/path/to/extracted/package \

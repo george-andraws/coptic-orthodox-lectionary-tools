@@ -1,12 +1,50 @@
-"""Calendar K1-K6 contracts. Set LECTIONARY_CALENDAR_BASELINE for artifact checks."""
+"""Calendar K1-K6 contracts against the authenticated published 1.3.6 package.
+
+The artifact checks read the exact npm tarball committed as
+tests/fixtures/lectionary-data-1.3.6.tgz, authenticated against the registry
+integrity frozen in docs/LECTIONARY_1_3_7_RELEASE.md before any member is used.
+LECTIONARY_CALENDAR_BASELINE may still point at an independently authenticated
+extracted package instead.
+"""
+import base64
 import csv
+import hashlib
 import json
 import os
 from pathlib import Path
+import tarfile
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = os.environ.get('LECTIONARY_CALENDAR_BASELINE')
+BASELINE_TARBALL = ROOT / 'tests/fixtures/lectionary-data-1.3.6.tgz'
+# npm registry dist.integrity of @andraws/lectionary-data@1.3.6 (1.3.7 release record).
+BASELINE_INTEGRITY = 'sha512-FD4T8t3ETBZLaWX359BnLBqglKmV1UeoX2j0MGxiJ3g4aRsqANGErVqnB+M7sCKjXV0/Z2zH8ItUJgS2ZtFAag=='
+BASELINE_MEMBERS = (
+    'data/reverse_lectionary_index.jsonl',
+    'data/synaxarium/synaxarium.json',
+    'data/daily/lectionary-2026.json',
+    'data/daily/lectionary-2027.json',
+    'data/daily/lectionary-2028.json',
+)
+
+
+def extract_authenticated_baseline(tarball: Path, target: Path) -> Path:
+    """Authenticate the published archive, then extract only the needed members."""
+    raw = tarball.read_bytes()
+    actual = 'sha512-' + base64.b64encode(hashlib.sha512(raw).digest()).decode()
+    if actual != BASELINE_INTEGRITY:
+        raise AssertionError(f'1.3.6 baseline archive integrity mismatch: {actual}')
+    with tarfile.open(tarball, 'r:gz') as archive:
+        for member in BASELINE_MEMBERS:
+            info = archive.getmember('package/' + member)
+            if not info.isfile():
+                raise AssertionError(f'1.3.6 baseline member is not a regular file: {member}')
+            destination = target / member
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(archive.extractfile(info).read())
+    return target
 
 
 def csv_rows(path):
@@ -14,12 +52,15 @@ def csv_rows(path):
         return list(csv.DictReader(handle))
 
 
-@unittest.skipUnless(BASELINE, 'set LECTIONARY_CALENDAR_BASELINE to authenticated 1.3.6 package')
 class CalendarArtifactRegressionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        assert BASELINE is not None
-        cls.baseline = Path(BASELINE)
+        if BASELINE:
+            cls.baseline = Path(BASELINE)
+        else:
+            cls._extracted = tempfile.TemporaryDirectory(prefix='lectionary-1.3.6-')
+            cls.addClassCleanup(cls._extracted.cleanup)
+            cls.baseline = extract_authenticated_baseline(BASELINE_TARBALL, Path(cls._extracted.name))
         cls.reverse = [json.loads(line) for line in
                        (cls.baseline / 'data/reverse_lectionary_index.jsonl').read_text().splitlines()]
         cls.presentation = csv_rows(ROOT / 'out/design/reverse_lectionary_presentation.csv')
@@ -225,6 +266,17 @@ class CalendarArtifactRegressionTests(unittest.TestCase):
         gospels = {r['canonical_mt_ref'] for r in result if r['coptic_date_key'] == 'kiahk-23'
                    and r['slot'] in ('matins_gospel','Gospel') and r['service_section'] in ('matins_gospel','Matins')}
         self.assertTrue({'Matt 12:1-8','Matt 17:1-9'} <= gospels)
+
+
+class CalendarBaselineFixtureTests(unittest.TestCase):
+    def test_tampered_baseline_archive_is_rejected_before_extraction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            forged = Path(tmp) / 'forged.tgz'
+            forged.write_bytes(BASELINE_TARBALL.read_bytes() + b'\0')
+            target = Path(tmp) / 'out'
+            with self.assertRaisesRegex(AssertionError, 'integrity mismatch'):
+                extract_authenticated_baseline(forged, target)
+            self.assertFalse(target.exists(), 'nothing extracted from an unauthenticated archive')
 
 
 class CalendarUnitTests(unittest.TestCase):
