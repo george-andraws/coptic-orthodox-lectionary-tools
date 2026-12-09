@@ -147,15 +147,16 @@ def _key(row):
 
 def test_source_authentication_fails_closed_through_real_projection_and_inverse(monkeypatch, tmp_path, successor):
     import holy_week_continuation as hw
+    import source_paths
     for path in hw.PINS:
-        dest = tmp_path / path
+        dest = source_paths.resolve(tmp_path, path)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes((ROOT/path).read_bytes())
+        dest.write_bytes(source_paths.resolve(ROOT, path).read_bytes())
     monkeypatch.setattr(hw, 'ROOT', tmp_path)
     rows = frozen()['daily']['2026-04-08']
     assert hw.project_daily(rows, '2026-04-08')
     for path in hw.PINS:
-        target = tmp_path/path
+        target = source_paths.resolve(tmp_path, path)
         raw = target.read_bytes()
         target.write_bytes(raw+b'corrupt')
         with pytest.raises(ValueError, match='source authentication failed'):

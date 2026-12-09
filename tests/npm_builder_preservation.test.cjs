@@ -21,7 +21,8 @@ test('readings rebuild preserves 1.3 catalog, UTC calendar, APIs and metadata', 
     const policyFile = 'sources/canonical-occurrence-policy.json';
     fs.copyFileSync(path.join(root, policyFile), path.join(fixture, policyFile));
     const policy = JSON.parse(fs.readFileSync(path.join(root, policyFile)));
-    for (const file of Object.keys(policy.source_fingerprints)) {
+    for (const cited of Object.keys(policy.source_fingerprints)) {
+      const file = require('./helpers/source_paths.cjs')(cited);
       fs.mkdirSync(path.dirname(path.join(fixture, file)), { recursive: true });
       fs.copyFileSync(path.join(root, file), path.join(fixture, file));
     }

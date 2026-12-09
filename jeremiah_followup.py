@@ -13,6 +13,8 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+import source_paths
+
 ROOT = Path(__file__).resolve().parent
 SOURCE = 'sources/jeremiah-followup-1.3.13/source-facts.json'
 FIXTURE = 'tests/fixtures/jeremiah-published-1.3.12.json.gz'
@@ -46,7 +48,7 @@ def _json(value):
 
 
 def _read(path):
-    p = ROOT / path
+    p = source_paths.resolve(ROOT, path)
     raw = p.read_bytes()
     if p.is_symlink() or not p.resolve().is_relative_to(ROOT.resolve()) or hashlib.sha256(raw).hexdigest() != PINS[path]:
         raise ValueError('Jeremiah follow-up source authentication failed: '+path)

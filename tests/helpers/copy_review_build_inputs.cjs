@@ -59,7 +59,7 @@ module.exports = function copyReviewBuildInputs(sourceRoot, fixtureRoot) {
     'sources/coptic-reader/covenant-thursday-qualified-2026-10-25',
     'sources/coptic-reader/special-classification-integration-2026-10-07/source-classification-verdicts.json',
     'cache/copticchurch_html/2024-08-13.html',
-    'out/sources/St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt',
+    'sources/pdfs/St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt',
   ]) copy(relative);
   const pins = JSON.parse(fs.readFileSync(path.join(sourceRoot, 'sources/resolver-review-2026-10-29/composite-source-pins.json'), 'utf8'));
   for (const relative of Object.keys(pins)) copy(relative);

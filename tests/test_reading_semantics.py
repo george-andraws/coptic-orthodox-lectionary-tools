@@ -67,7 +67,8 @@ class ReadingSemanticsTests(unittest.TestCase):
     def test_pascha_correction_fixture_matches_sources_and_contexts(self):
         fixture = json.loads((ROOT / 'tests/fixtures/lectionary_corrections.json').read_text())
         for source in fixture['sources'].values():
-            digest = hashlib.sha256((ROOT / source['path']).read_bytes()).hexdigest()
+            import source_paths
+            digest = hashlib.sha256(source_paths.resolve(ROOT, source['path']).read_bytes()).hexdigest()
             self.assertEqual(digest, source['sha256'])
         corrections = fixture['pascha_reference_corrections']
         self.assertEqual(

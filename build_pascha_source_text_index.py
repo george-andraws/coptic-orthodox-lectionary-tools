@@ -20,8 +20,10 @@ from passage_normalization import canonicalize_text_ref, extract_text_ref_tokens
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / 'out' / 'data'
-SOURCES = ROOT / 'out' / 'sources'
+SOURCES = ROOT / 'sources' / 'pdfs'
 SOURCE_FILE = SOURCES / 'St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt'
+# Provenance label cited by generated rows; the bytes live once under sources/pdfs.
+SOURCE_FILE_LABEL = 'out/sources/St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt'
 VAULT = Path.home() / 'Library/CloudStorage/GoogleDrive-georgeandraws@gmail.com/My Drive/HermesAI/obsidian-vault'
 VAULT_DATA = VAULT / 'Hermes/04-Reference/Coptic Orthodox Lessons/References/Lectionary/Coptic Orthodox Lectionary Reference/data'
 
@@ -175,7 +177,7 @@ def extract_rows() -> List[dict]:
                 'hour': current_hour,
                 'source_kind': 'pascha_source_text',
                 'source_family': 'holy_pascha',
-                'source_file': str(SOURCE_FILE.relative_to(ROOT)),
+                'source_file': SOURCE_FILE_LABEL,
                 'source_line': line_number,
                 'source_page': current_page,
                 'order': order_by_service[service_key],
@@ -195,7 +197,7 @@ def extract_rows() -> List[dict]:
                 'hour': current_hour,
                 'source_kind': 'pascha_source_text',
                 'source_family': 'holy_pascha',
-                'source_file': str(SOURCE_FILE.relative_to(ROOT)),
+                'source_file': SOURCE_FILE_LABEL,
                 'source_line': line_number,
                 'source_page': current_page,
                 'order': order_by_service[service_key],

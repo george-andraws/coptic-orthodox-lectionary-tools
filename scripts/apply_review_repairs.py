@@ -156,8 +156,27 @@ def project(mode, payload):
     raise ValueError('Unknown review projection mode: ' + str(mode))
 
 
-def main():
-    payload = json.load(sys.stdin)
+def main(argv=None):
+    """Project one payload and write the JSON result to stdout.
+
+    The npm builder passes the payload as a read-only --input file, so no large
+    synchronous stdin pipe is needed; without --input the payload is read from
+    stdin as before. This process never writes files.
+    """
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--input', type=Path, help='JSON payload file (default: stdin)')
+    args, extra = parser.parse_known_args(argv)
+    # A runpy wrapper (python -c GUARD script --input f) leaves this script's
+    # own path in argv; anything else is a real usage error.
+    here = Path(__file__).resolve()
+    if any(Path(item).resolve() != here for item in extra):
+        parser.error('unrecognized arguments: ' + ' '.join(extra))
+    if args.input is None:
+        payload = json.load(sys.stdin)
+    else:
+        with args.input.open(encoding='utf-8') as handle:
+            payload = json.load(handle)
     result = project(payload.pop('mode'), payload)
     json.dump(result, sys.stdout, ensure_ascii=False, separators=(',', ':'))
     sys.stdout.write('\n')

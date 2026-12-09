@@ -20,6 +20,12 @@ packages/lectionary-data/*.tgz
 # Generated source-page caches; preserve locally but never stage
 audit_artifacts/**/cache/
 
-# Include required SQLite source/package databases for reproducible local rebuilds
+# Include the required SQLite source database for reproducible local rebuilds
 !sources/katameros-api/Core/KatamerosDatabase.db
-!out/sources/KatamerosDatabase.sqlite
+
+# Packaged sources are read in place from sources/; out/sources keeps only the hash manifest
+out/sources/*
+!out/sources/SOURCE_MANIFEST.json
+
+# Retired duplicate crosswalk output directory (now written straight to out/data)
+out4/

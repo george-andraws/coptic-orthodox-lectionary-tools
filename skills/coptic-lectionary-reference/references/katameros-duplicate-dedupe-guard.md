@@ -24,11 +24,10 @@ Before deleting, print full source rows with primary keys and confirm the exact 
 
 Do not silently call this a pure duplicate. Use independent evidence before deciding which row to keep. In this case, the date-resolved cache for every 2020-2035 occurrence of `Thursday of the seventh week of Great Lent` had Matins Psalm `Psalm 63:1`, so keep `Id=46` and drop `Id=53`.
 
-Apply the deletion to both SQLite copies:
+Apply the deletion to the single SQLite source (there is no longer an `out/sources/KatamerosDatabase.sqlite` copy; rebuild `out/sources/SOURCE_MANIFEST.json` afterwards):
 
 ```text
 sources/katameros-api/Core/KatamerosDatabase.db
-out/sources/KatamerosDatabase.sqlite
 ```
 
 Verify after edit:
@@ -78,7 +77,7 @@ For a duplicate-only targeted rebuild:
 4. Run `build_lectionary_crosswalk.py` with `LECTIONARY_DISABLE_VAULT_PUBLISH=1`.
 5. Run `build_bible_chapter_lectionary_index.py` with `LECTIONARY_DISABLE_VAULT_PUBLISH=1`.
 
-`build_lectionary_crosswalk.py` writes primary outputs to `out4/` and copies them to `out/data/`; keep both in sync if they are tracked.
+`build_lectionary_crosswalk.py` writes its primary outputs directly to `out/data/` (the former `out4/` duplicate is retired; `LECTIONARY_CROSSWALK_OUT` can still redirect them to a scratch directory).
 
 Known post-fix counts from the duplicate-only pass:
 

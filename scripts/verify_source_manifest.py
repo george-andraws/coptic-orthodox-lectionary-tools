@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Validate out/sources/SOURCE_MANIFEST.json against local source files."""
+"""Validate out/sources/SOURCE_MANIFEST.json against local source files.
+
+Entries with a repository-relative ``path`` are checked at that canonical
+location under sources/; entries without one are checked inside out/sources.
+"""
 from __future__ import annotations
 
 import argparse
@@ -40,7 +44,22 @@ def load_manifest(sources_dir: Path) -> list[dict[str, Any]]:
     return manifest
 
 
-def verify_source_manifest(sources_dir: Path = SOURCES_DIR) -> dict[str, Any]:
+def resolve_canonical_path(relative: Any, repo_root: Path) -> Path | None:
+    """Resolve a manifest's repository-relative canonical path, or None if unsafe."""
+    if not isinstance(relative, str) or not relative or "\\" in relative:
+        return None
+    candidate = Path(relative)
+    if candidate.is_absolute() or ".." in candidate.parts:
+        return None
+    path = repo_root / candidate
+    try:
+        path.resolve().relative_to(repo_root.resolve())
+    except ValueError:
+        return None
+    return path
+
+
+def verify_source_manifest(sources_dir: Path = SOURCES_DIR, repo_root: Path = ROOT) -> dict[str, Any]:
     manifest = load_manifest(sources_dir)
     failures: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -63,7 +82,23 @@ def verify_source_manifest(sources_dir: Path = SOURCES_DIR) -> dict[str, Any]:
             continue
         seen.add(file_name)
 
-        path = sources_dir / file_name
+        if is_transient_sqlite_sidecar(Path(file_name)):
+            failures.append({"entry": index, "file": file_name, "reason": "transient_sqlite_sidecar_manifested"})
+            continue
+        relative = entry.get("path")
+        if relative is None:
+            path = sources_dir / file_name
+        else:
+            path = resolve_canonical_path(relative, repo_root)
+            if path is None:
+                failures.append({"entry": index, "file": file_name, "path": relative, "reason": "canonical_path_outside_repository"})
+                continue
+            if path.name != file_name and not (file_name == "KatamerosDatabase.sqlite" and path.name == "KatamerosDatabase.db"):
+                failures.append({"entry": index, "file": file_name, "path": relative, "reason": "canonical_path_name_mismatch"})
+                continue
+            if path.is_symlink():
+                failures.append({"entry": index, "file": file_name, "path": relative, "reason": "canonical_path_is_symlink"})
+                continue
         if not path.exists():
             failures.append({"entry": index, "file": file_name, "reason": "missing_source_file"})
             continue
@@ -102,11 +137,12 @@ def verify_source_manifest(sources_dir: Path = SOURCES_DIR) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Verify source manifest hashes and byte counts.")
     parser.add_argument("--sources-dir", type=Path, default=SOURCES_DIR)
+    parser.add_argument("--repo-root", type=Path, default=ROOT)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
 
     try:
-        summary = verify_source_manifest(args.sources_dir)
+        summary = verify_source_manifest(args.sources_dir, args.repo_root)
     except AssertionError as exc:
         print(str(exc), file=sys.stderr)
         return 1

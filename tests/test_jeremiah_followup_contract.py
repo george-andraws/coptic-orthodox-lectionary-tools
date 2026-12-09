@@ -134,10 +134,11 @@ def _source_fixture(tmp_path):
     policy['pascha_day_hour'] = [r for r in policy['pascha_day_hour'] if r.get('expected_source') == 'api']
     paths = {r['source_path'] for r in policy['pascha_day_hour']}
     policy['source_fingerprints'] = {p: policy['source_fingerprints'][p] for p in paths}
+    import source_paths
     for path in paths:
-        dest = tmp_path / path
+        dest = source_paths.resolve(tmp_path, path)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes((ROOT/path).read_bytes())
+        dest.write_bytes(source_paths.resolve(ROOT, path).read_bytes())
     (tmp_path/'sources/lectionary_corrections.json').write_text(json.dumps(policy))
     def write_csv(path, items, fields):
         with path.open('w', newline='') as f:

@@ -25,13 +25,7 @@ DB = SRC / 'katameros-api' / 'Core' / 'KatamerosDatabase.db'
 
 and uses `sqlite3.connect(DB)` in `load_books()` / cycle export code. Without the real DB, the rebuild path fails or can accidentally create an empty SQLite file.
 
-The generated package also publishes an identical copy at:
-
-```text
-out/sources/KatamerosDatabase.sqlite
-```
-
-That file is useful for packaged source/provenance completeness and should be included when the repository goal is "clone and run immediately."
+The build no longer publishes a second copy at `out/sources/KatamerosDatabase.sqlite`. That name survives only as a provenance/manifest entry in `out/sources/SOURCE_MANIFEST.json`, whose `path` field points back to the single DB above. Older evidence citing `out/sources/...` is resolved by `source_paths.py`.
 
 ## Git ignore rule for public repo
 
@@ -39,7 +33,7 @@ Do include:
 
 ```text
 sources/katameros-api/Core/KatamerosDatabase.db
-out/sources/KatamerosDatabase.sqlite
+out/sources/SOURCE_MANIFEST.json
 ```
 
 Do not include transient SQLite sidecars:
@@ -63,9 +57,12 @@ __pycache__/
 *.sqlite-*
 *.db-*
 
-# Include required SQLite source/package databases for reproducible local rebuilds
+# Include the required SQLite source database for reproducible local rebuilds
 !sources/katameros-api/Core/KatamerosDatabase.db
-!out/sources/KatamerosDatabase.sqlite
+
+# Packaged sources are read in place; out/sources keeps only the hash manifest
+out/sources/*
+!out/sources/SOURCE_MANIFEST.json
 ```
 
 ## Verification commands
@@ -74,7 +71,7 @@ Before claiming the repo is reproducible:
 
 ```bash
 sqlite3 sources/katameros-api/Core/KatamerosDatabase.db 'pragma integrity_check; select count(*) from Books;'
-sqlite3 out/sources/KatamerosDatabase.sqlite 'pragma integrity_check; select count(*) from Books;'
+python3 scripts/verify_source_manifest.py
 PYTHONDONTWRITEBYTECODE=1 python3 verify_lectionary_queries.py
 python3 - <<'PY'
 import build_lectionary_reference as b

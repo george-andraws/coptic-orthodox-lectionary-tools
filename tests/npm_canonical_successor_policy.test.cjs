@@ -161,7 +161,7 @@ test('whole real pre-canonical input matches literal approved membership and all
   assert.equal(policy.projection_lineage.output_sha256, expected.predecessor.output_sha256);
   for (const rule of policy.supersessions) for (const selector of [rule.lower, rule.preferred]) assert.equal(input.filter(row => helpers.isCurrentReading(row) && helpers.sourceSelectorMatches(row, selector)).length, 1);
   for (const [file, fingerprint] of Object.entries(expected.source_authorities)) assert.equal(hash(read(file)), fingerprint, file);
-  for (const [file, fingerprint] of Object.entries(policy.source_fingerprints)) assert.equal(hash(fs.readFileSync(path.join(root, file))), fingerprint, file);
+  for (const [file, fingerprint] of Object.entries(policy.source_fingerprints)) assert.equal(hash(fs.readFileSync(path.join(root, require('./helpers/source_paths.cjs')(file)))), fingerprint, file);
 });
 
 test('first current projection preserves full source metadata, lifecycle, order and exact source-derived relationships', () => {

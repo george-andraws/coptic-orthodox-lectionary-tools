@@ -32,7 +32,8 @@ LOCAL = REF / 'Coptic Orthodox Lectionary Reference'
 DISABLE_VAULT_PUBLISH = env_flag('LECTIONARY_DISABLE_VAULT_PUBLISH')
 VAULT_DATA = env_path('LECTIONARY_VAULT_DATA', LOCAL / 'data')
 WORK_OUT_DATA = env_path('LECTIONARY_WORK_OUT_DATA', WORK / 'out' / 'data')
-OUT = env_path('LECTIONARY_CROSSWALK_OUT', WORK / 'out4')
+# Primary outputs go straight to out/data; the former out4/ copy was a byte-for-byte duplicate.
+OUT = env_path('LECTIONARY_CROSSWALK_OUT', WORK_OUT_DATA)
 PASCHA_CSV = WORK_OUT_DATA / 'pascha_day_hour_index.csv'
 PASCHA_JSONL = WORK_OUT_DATA / 'pascha_day_hour_index.jsonl'
 PASCHA_SOURCE_TEXT_CSV = WORK_OUT_DATA / 'pascha_source_text_index.csv'
