@@ -42,6 +42,7 @@ from passage_normalization import (
 )
 from calendar_resolution import resolve_current_date_rows, julian_pascha_gregorian, apply_sunday_cycle_overlays, SUNDAY_CYCLE_CONTEXTS
 from reading_context_overlays import is_current_source_row, load_fixture, apply_annual_cycle_hardening, apply_annual_dated_hardening
+import source_paths
 from matins_source_projection import (
     candidate_matins_index,
     is_dated_matins_candidate,
@@ -368,7 +369,7 @@ def build_passage_index(cycle_rows: List[dict], books: Dict[int, str], *, includ
 def authenticate_recurring_supplement(supplement: dict, overlay: dict) -> None:
     """Authenticate an exact, complete seasonal source table before projection."""
     def authenticate(relative, expected=None):
-        path = WORK / relative
+        path = source_paths.resolve(WORK, relative)
         if Path(relative).is_absolute() or not path.resolve().is_relative_to(WORK.resolve()):
             raise RuntimeError('Recurring supplement evidence path escapes repository')
         declared = overlay['source_fingerprints'].get(relative)
@@ -597,20 +598,31 @@ def build_date_passage_index(rows: List[dict], *, include_inactive: bool = False
         write_jsonl(target/'source_ref_repair_report.jsonl', repaired_report)
     return out
 
-def copy_sources():
-    # Copy database and PDFs/TXT sources into local source folder.
-    shutil.copy2(DB, SOURCES_OUT / 'KatamerosDatabase.sqlite')
-    for p in PDFS.glob('*'):
-        if p.suffix.lower() in ['.pdf','.txt']:
-            shutil.copy2(p, SOURCES_OUT / p.name)
+def packaged_source_files() -> dict[str, Path]:
+    """Map each packaged source name to its single canonical file under sources/.
+
+    The names are the historical out/sources basenames that generated rows cite
+    as provenance; the bytes are read in place rather than duplicated.
+    """
+    files = {'KatamerosDatabase.sqlite': DB}
+    for p in sorted(PDFS.glob('*')):
+        if p.is_file() and p.suffix.lower() in ['.pdf', '.txt']:
+            files[p.name] = p
     correction_overlay = WORK / 'sources' / 'lectionary_corrections.json'
     if correction_overlay.exists():
-        shutil.copy2(correction_overlay, SOURCES_OUT / correction_overlay.name)
-    # Manifest.
-    files=[]
-    for p in sorted(SOURCES_OUT.iterdir()):
-        if p.is_file() and p.name != 'SOURCE_MANIFEST.json':
-            files.append({'file':p.name,'bytes':p.stat().st_size,'sha256':sha256(p)})
+        files[correction_overlay.name] = correction_overlay
+    return files
+
+
+def copy_sources():
+    # Record the packaged sources by hash without copying them into out/sources.
+    files = []
+    for name, path in sorted(packaged_source_files().items()):
+        stale_copy = SOURCES_OUT / name
+        if stale_copy.is_file() and not stale_copy.is_symlink():
+            stale_copy.unlink()
+        files.append({'file': name, 'path': path.relative_to(WORK).as_posix(),
+                      'bytes': path.stat().st_size, 'sha256': sha256(path)})
     (SOURCES_OUT/'SOURCE_MANIFEST.json').write_text(json.dumps(files,indent=2),encoding='utf-8')
     return files
 
@@ -648,7 +660,8 @@ def apply_lectionary_corrections():
     overlay_path = WORK / 'sources' / 'lectionary_corrections.json'
     overlay = json.loads(overlay_path.read_text(encoding='utf-8'))
     for source_path, expected_hash in overlay['source_fingerprints'].items():
-        actual_hash = sha256(WORK / source_path)
+        import source_paths  # local: this function is also run standalone by contract tests
+        actual_hash = sha256(source_paths.resolve(WORK, source_path))
         if actual_hash != expected_hash:
             raise RuntimeError(f'Lectionary correction source drift: {source_path} expected {expected_hash}, got {actual_hash}')
 
@@ -777,6 +790,12 @@ def publish_verified_package() -> int:
         for src in src_dir.iterdir():
             if src.is_file():
                 shutil.copy2(src, dst_dir / src.name)
+                published += 1
+        if src_dir_name == 'sources':
+            # The standalone downstream package still carries full copies under
+            # their packaged names; the repository keeps one canonical copy.
+            for name, src in packaged_source_files().items():
+                shutil.copy2(src, dst_dir / name)
                 published += 1
     summary = OUT / 'BUILD_SUMMARY.json'
     if summary.exists():

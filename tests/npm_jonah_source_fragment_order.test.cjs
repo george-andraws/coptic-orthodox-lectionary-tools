@@ -72,7 +72,9 @@ test('actual daily reader writes the corrected sequence only to disposable in-me
   // Keep unrelated R1 SQLite recurrence lookup outside this bounded test.
   // Include authentic predecessor eve dates for the real full-eve coverage gate.
   // The actual repair bridge remains enabled, never stubbed.
-  const ctx = {path, REPO_ROOT: root, execFileSync: (command, args, options) => {
+  // The builder stages the repair payload in a private temp file the child only reads.
+  const ctx = {path, REPO_ROOT: root, mkdtempSync: fs.mkdtempSync, writeFileSync: fs.writeFileSync, rmSync: fs.rmSync,
+    tmpdir: require('node:os').tmpdir, execFileSync: (command, args, options) => {
     assert.equal(command, 'python3');
     const guard = `import sys,runpy,os
  def audit(event,args):

@@ -168,7 +168,7 @@ def _project(original):
         _authenticated('cache/copticchurch_html/2024-08-13.html',
                        '42e0457d3939781d9c08c9af6da0a8ebd6d78b74e7c1a458880afcf577ee0868')
     elif item == 'L3':
-        _authenticated('out/sources/St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt',
+        _authenticated('sources/pdfs/St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt',
                        'd37ef1df5ff9e5caadfe77a2b45a6e21b66bf69005715c93ed11e7004f1c872d')
     row['mark_followup_note'] = NOTES[item]
     row['mark_followup_evidence'] = json.dumps(dict(

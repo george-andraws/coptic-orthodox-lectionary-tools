@@ -99,7 +99,7 @@ reverse_lookup_crosswalk.csv
   -> bible_chapter_lectionary_index.csv/.jsonl
   -> bible_chapter_lectionary_occurrences.csv/.jsonl
 
-out/data + out/scripts + out/sources + BUILD_SUMMARY.json
+out/data + out/scripts + out/sources/SOURCE_MANIFEST.json + BUILD_SUMMARY.json
   -> build_lectionary_reference.py publish_verified_package()
   -> downstream documentation Coptic Orthodox Lectionary Reference package
 ```
@@ -119,8 +119,10 @@ They are generated from `out/data/reverse_lookup_crosswalk.csv`, then copied int
 `pascha_source_text` rows originate from St. Mary Ottawa Holy Pascha extracted text:
 
 ```text
-out/sources/St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt
+sources/pdfs/St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt
 ```
+
+Generated rows still cite it by its historical provenance name, `out/sources/St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt`.
 
 and are introduced by:
 

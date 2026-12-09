@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { mkdir, readFile, writeFile, copyFile, stat } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import path from 'node:path';
@@ -702,14 +703,53 @@ function disambiguateWeekdaySpecificRows(rows) {
   return { rows: updated, disambiguated };
 }
 
+// Evidence cites packaged sources as out/sources/<name>; the bytes live once
+// under sources/. Mirrors source_paths.canonical_relative in Python.
+function canonicalSourcePath(relative) {
+  const parts = String(relative).split('/');
+  if (parts.length !== 3 || parts[0] !== 'out' || parts[1] !== 'sources' || parts[2] === 'SOURCE_MANIFEST.json') return String(relative);
+  if (parts[2] === 'KatamerosDatabase.sqlite') return 'sources/katameros-api/Core/KatamerosDatabase.db';
+  if (parts[2] === 'lectionary_corrections.json') return 'sources/lectionary_corrections.json';
+  return `sources/pdfs/${parts[2]}`;
+}
+
+// Upper bound for one repair projection; a stalled child fails the build
+// instead of hanging it. Override with LECTIONARY_REVIEW_REPAIR_TIMEOUT_MS.
+function reviewRepairTimeoutMs() {
+  const env = typeof process === 'undefined' ? {} : process.env;
+  return Number(env.LECTIONARY_REVIEW_REPAIR_TIMEOUT_MS) || 20 * 60 * 1000;
+}
+
 function applyReviewRepairs(mode, payload) {
   // No fixture/activation bypass: missing source evidence fails the real build.
-  return JSON.parse(execFileSync('python3', [path.join(REPO_ROOT, 'scripts/apply_review_repairs.py')], {
-    cwd: REPO_ROOT,
-    input: JSON.stringify({ mode, ...payload }),
-    encoding: 'utf8',
-    maxBuffer: 512 * 1024 * 1024,
-  }));
+  // The payload goes through a private, read-only temp file with stdin closed:
+  // a synchronous multi-megabyte stdin pipe could leave the child waiting for
+  // an EOF that never arrived, hanging the build with both processes idle.
+  // The child still writes nothing but its JSON result on stdout.
+  const timeoutMs = reviewRepairTimeoutMs();
+  const dir = mkdtempSync(path.join(tmpdir(), 'lectionary-review-repairs-'));
+  const input = path.join(dir, 'input.json');
+  try {
+    writeFileSync(input, JSON.stringify({ mode, ...payload }), 'utf8');
+    try {
+      return JSON.parse(execFileSync('python3', [path.join(REPO_ROOT, 'scripts/apply_review_repairs.py'), '--input', input], {
+        cwd: REPO_ROOT,
+        // stdin closed; stderr captured so a projection refusal reaches the thrown error.
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        maxBuffer: 512 * 1024 * 1024,
+        timeout: timeoutMs,
+        killSignal: 'SIGKILL',
+      }));
+    } catch (error) {
+      if (error.code === 'ETIMEDOUT' || error.signal === 'SIGKILL') {
+        throw new Error(`Review repair projection (${mode}) exceeded ${timeoutMs} ms and was stopped`, { cause: error });
+      }
+      throw error;
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 async function projectReverseIndex() {
@@ -730,7 +770,7 @@ async function projectReverseIndex() {
   const projected = suppressLowerPriorityPassageVariants(disambiguated.rows, removalEffectiveVersionBaseline);
   const policy = JSON.parse(await readFile(path.join(REPO_ROOT, 'sources/canonical-occurrence-policy.json'), 'utf8'));
   for (const [file, expected] of Object.entries(policy.source_fingerprints)) {
-    const actual = createHash('sha256').update(await readFile(path.join(REPO_ROOT, file))).digest('hex');
+    const actual = createHash('sha256').update(await readFile(path.join(REPO_ROOT, canonicalSourcePath(file)))).digest('hex');
     if (actual !== expected) throw new Error(`Canonical occurrence source fingerprint drift: ${file}`);
   }
   const canonical = canonicalizeOccurrences(projected.rows, policy);

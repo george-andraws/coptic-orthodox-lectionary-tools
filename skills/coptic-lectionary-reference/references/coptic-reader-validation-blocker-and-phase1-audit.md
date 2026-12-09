@@ -48,7 +48,7 @@ Common paths to report:
 - Durable/fallback Pascha day/hour CSV: `out2/pascha_day_hour_index.csv`
 - Pascha source text CSV: `out/data/pascha_source_text_index.csv`
 - Source SQLite DB: `sources/katameros-api/Core/KatamerosDatabase.db`
-- Packaged DB copy: `out/sources/KatamerosDatabase.sqlite`
+- Packaged DB name `out/sources/KatamerosDatabase.sqlite` is now a manifest/provenance name only; the bytes are read from the source DB above (see `out/sources/SOURCE_MANIFEST.json` and `source_paths.py`)
 
 If there is no conventional `tests/`, `test*.py`, `*_test.py`, `pytest.ini`, or `pyproject.toml`, say so plainly and identify `verify_lectionary_queries.py` as a verifier rather than pretending it is a full test suite.
 

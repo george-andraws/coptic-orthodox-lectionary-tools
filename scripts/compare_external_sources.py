@@ -170,7 +170,8 @@ def normalize_occasion(value: str) -> str:
 
 def authenticated_evidence(policy: dict, relative: str) -> str:
     """Authenticate direct fingerprints or entries in a fingerprinted manifest."""
-    path = ROOT / relative
+    import source_paths
+    path = source_paths.resolve(ROOT, relative)
     assert not Path(relative).is_absolute() and path.resolve().is_relative_to(ROOT.resolve()), "Evidence path escapes repository"
     fingerprints = policy.get("source_fingerprints", {})
     expected = fingerprints.get(relative)

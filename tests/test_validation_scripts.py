@@ -280,6 +280,58 @@ class SourceManifestTests(unittest.TestCase):
 
             self.assertEqual(summary["status"], "pass")
 
+    def test_manifest_verifies_canonical_path_entries_in_place(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = root / "out" / "sources"
+            sources.mkdir(parents=True)
+            canonical = root / "sources" / "pdfs" / "sample.txt"
+            canonical.parent.mkdir(parents=True)
+            canonical.write_text("abc", encoding="utf-8")
+            entry = {"file": "sample.txt", "path": "sources/pdfs/sample.txt", "bytes": 3,
+                     "sha256": source_manifest.sha256_file(canonical)}
+            (sources / "SOURCE_MANIFEST.json").write_text(json.dumps([entry]), encoding="utf-8")
+            summary = source_manifest.verify_source_manifest(sources, root)
+            self.assertEqual((summary["status"], summary["files_checked"]), ("pass", 1))
+
+            canonical.write_text("abd", encoding="utf-8")
+            with self.assertRaisesRegex(AssertionError, "sha256_mismatch"):
+                source_manifest.verify_source_manifest(sources, root)
+
+    def test_manifest_rejects_escaping_mismatched_and_sidecar_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sources = root / "out" / "sources"
+            sources.mkdir(parents=True)
+            for entry, reason in [
+                ({"file": "a.txt", "path": "../a.txt"}, "canonical_path_outside_repository"),
+                ({"file": "a.txt", "path": "/etc/a.txt"}, "canonical_path_outside_repository"),
+                ({"file": "a.txt", "path": "sources/pdfs/b.txt"}, "canonical_path_name_mismatch"),
+                ({"file": "x.sqlite-wal", "bytes": 0, "sha256": "x"}, "transient_sqlite_sidecar_manifested"),
+            ]:
+                (sources / "SOURCE_MANIFEST.json").write_text(json.dumps([entry]), encoding="utf-8")
+                with self.assertRaisesRegex(AssertionError, reason):
+                    source_manifest.verify_source_manifest(sources, root)
+
+    def test_repository_source_manifest_matches_canonical_sources(self) -> None:
+        summary = source_manifest.verify_source_manifest()
+        self.assertEqual(summary["status"], "pass")
+        self.assertEqual(summary["files_checked"], 14)
+
+    def test_legacy_packaged_citations_resolve_to_single_canonical_copy(self) -> None:
+        import source_paths
+        self.assertEqual(source_paths.canonical_relative("out/sources/UK_Midlands_Katameros_Sundays.txt"),
+                         "sources/pdfs/UK_Midlands_Katameros_Sundays.txt")
+        self.assertEqual(source_paths.canonical_relative("out/sources/KatamerosDatabase.sqlite"),
+                         "sources/katameros-api/Core/KatamerosDatabase.db")
+        self.assertEqual(source_paths.canonical_relative("out/sources/lectionary_corrections.json"),
+                         "sources/lectionary_corrections.json")
+        for unchanged in ("out/sources/SOURCE_MANIFEST.json", "out/data/x.csv", "sources/pdfs/a.txt", "out/sources/a/b.txt"):
+            self.assertEqual(source_paths.canonical_relative(unchanged), unchanged)
+        manifest = json.loads((source_manifest.SOURCES_DIR / "SOURCE_MANIFEST.json").read_text(encoding="utf-8"))
+        for entry in manifest:
+            self.assertEqual(source_paths.canonical_relative("out/sources/" + entry["file"]), entry["path"])
+
     def test_manifest_still_rejects_other_unmanifested_files(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             sources = Path(tmp)

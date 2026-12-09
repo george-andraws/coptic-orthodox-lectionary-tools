@@ -96,12 +96,15 @@ Script: `scripts/verify_source_manifest.py`
 Validates:
 
 - `out/sources/SOURCE_MANIFEST.json` parses as JSON.
-- Manifest entries are unique basenames.
-- The manifest does not list itself. Self-hashes are unstable and are not valid evidence.
+- Manifest entries are unique basenames (the historical `out/sources/<name>` provenance names).
+- Each entry's `path` names its single canonical file under `sources/` (`sources/pdfs/`, `sources/katameros-api/Core/KatamerosDatabase.db` or `sources/lectionary_corrections.json`). The path must stay inside the repository, match the entry name and not be a symlink. Sources are read in place and no longer copied into `out/sources/`.
+- The manifest does not list itself or SQLite runtime sidecars (`-wal`, `-shm`, `-journal`). Self-hashes are unstable and are not valid evidence.
 - Every manifest entry exists.
 - Byte counts match.
 - SHA-256 hashes match.
 - No source files exist under `out/sources/` without a manifest entry.
+
+Evidence and fingerprint maps written before this change still cite `out/sources/<name>`. Those hash-pinned files are not rewritten; `source_paths.py` (and `canonicalSourcePath` in `scripts/build_npm_package.mjs`) resolve such citations to the canonical file.
 
 Hard failures:
 
