@@ -31,7 +31,8 @@ For future releases, freeze source writers, build from a clean source checkout, 
 Run `npm test` from the repository root for the complete Python and Node suites.
 It uses Python 3.11 with pinned test dependencies through uv and runs Node files
 with bounded concurrency. See [testing and coverage](docs/TESTING.md) for focused
-commands, the test review, research sources and the historical-baseline exception.
+commands, the test review, research sources and the authenticated 1.3.6 calendar
+baseline fixture, which runs with no skips.
 
 ## Research-layer build
 
