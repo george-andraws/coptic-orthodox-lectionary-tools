@@ -27,6 +27,36 @@ PYTHONHASHSEED=0 uv run --python 3.11 --with-requirements requirements-test.txt 
 
 For future releases, freeze source writers, build from a clean source checkout, run the full Python and Node suites, validate the exact packed archive, and compare the registry bytes after authorized publication. The 1.3.13 archive records clean source at `ea34b90`; the metadata-only commit `80e8262` does not change reading bytes. Consumer upgrades require separate parser, validator and site-build checks; a successful npm release does not deploy the site.
 
+<!-- DATA_CONFIDENCE_START -->
+## Data confidence
+
+Counts below are generated directly from `packages/lectionary-data/data/` and verified in CI (`npm run report:confidence -- --check`). See the [prioritized review queue](docs/review-queue/README.md) to work through unconfirmed items.
+
+### Daily Reader-confirmed coverage
+
+| Year | Total daily rows | Reader-confirmed (`current_confirmed_coptic_reader`) | Confirmed % |
+| --- | ---: | ---: | ---: |
+| 2026 | 4,101 | 154 | 3.76% |
+| 2027 | 4,092 | 145 | 3.54% |
+| 2028 | 4,119 | 158 | 3.84% |
+| **2026–2028 total** | **12,312** | **457** | **3.71%** |
+
+### Counts by `current_status`
+
+| `current_status` | Reverse index | Daily 2026 | Daily 2027 | Daily 2028 |
+| --- | ---: | ---: | ---: | ---: |
+| `current_public_or_local_reference` | 11,639 | 3,800 | 3,782 | 3,814 |
+| `current_confirmed_coptic_reader` | 180 | 154 | 145 | 158 |
+| `historical_witness` | 165 | 0 | 0 | 0 |
+| `current_working_source_not_coptic_reader_checked` | 158 | 139 | 139 | 139 |
+| `historical_candidate_removed` | 93 | 0 | 0 | 0 |
+| `pending_psalm_equivalence_unresolved` | 34 | 8 | 26 | 8 |
+| `pending_coptic_reader_review` | 31 | 0 | 0 | 0 |
+| `superseded_by_annual_reader_identity_repair` | 7 | 0 | 0 | 0 |
+| `current_confirmed_by_fixture_equivalence` | 1 | 0 | 0 | 0 |
+| **Total** | **12,308** | **4,101** | **4,092** | **4,119** |
+<!-- DATA_CONFIDENCE_END -->
+
 ## Tests
 
 Run `npm test` from the repository root for the complete Python and Node suites.
