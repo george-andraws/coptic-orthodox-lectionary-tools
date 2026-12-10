@@ -36,6 +36,7 @@ from passage_normalization import (
     passage_reading_slot,
     validate_reading_slot,
     repair_source_ref,
+    passage_matches as passage_matches,
     source_ref_status,
 )
 from calendar_resolution import resolve_current_date_rows, julian_pascha_gregorian, apply_sunday_cycle_overlays, SUNDAY_CYCLE_CONTEXTS
