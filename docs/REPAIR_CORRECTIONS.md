@@ -1,0 +1,164 @@
+# Declarative Repair Corrections Workflow
+
+Future release corrections that authenticate pinned sources, edit a bounded set of reverse/daily rows against a frozen predecessor fixture, and require an exact inverse should be authored as declarative JSON specs under `repairs/` executed by `repair_engine.py` rather than new bespoke Python repair modules.
+
+## 1. Data-First vs. Computational Code
+
+Use a declarative `repairs/*.json` spec when a release adjustment consists of:
+- Retiring rows (`active`, `status`, `current_status`, `removed_marker`, `removal_effective_version`).
+- Attaching source disclosure metadata or JSON proof fields.
+- Adding source-derived rows or expanding variant groups against pinned source receipts.
+- Removing rows from daily lists and renumbering `reading_order`.
+- Reordering bounded daily slots or applying exact subset / exact corpus transitions against an authenticated predecessor snapshot.
+
+Keep logic in Python only when a layer is genuinely computational or couples deeply to shared algorithmic helpers — for example:
+- Calendar K1-K6 metadata and display labels (`calendar_review_repairs.py`).
+- Algorithmic composite merges (`composite_followup_repairs.py`).
+- Shared LXX / Psalm coordinate alignment and cross-layer helpers (`evidence_followup_repairs.py`, `metadata_followup_repairs.py`).
+- Cycle-year selectors, multiset collapse, or dynamic group materialization (`site_review_repairs.py`, `final_site_review_repairs.py`).
+
+## 2. Spec Format Reference (`lectionary-repair-spec-v1`)
+
+Every declarative spec in `repairs/` uses `"schema": "lectionary-repair-spec-v1"`.
+
+### Top-level keys
+
+| Key | Required | Purpose |
+| --- | --- | --- |
+| `schema` | Yes | Must be `"lectionary-repair-spec-v1"`. |
+| `name` | Yes | Layer identifier (`spec_name` in `repairs/registry.json`). |
+| `error_prefix` | Recommended | Prefix used in all fail-closed `ValueError` messages. |
+| `mode` | Optional | Default (standard row/daily `edits`), `"variant_groups"`, `"daily_reorder"`, `"exact_subset"`, or `"exact_corpus"`. |
+| `fixture` | Yes | `{"path": "<repo-relative>", "sha256": "<hex>"}` for the frozen predecessor JSON/JSON.GZ fixture. |
+| `secondary_fixtures` | Optional | Additional pinned fixtures (e.g. `published_reverse` in `jsonl.gz` format). |
+| `proof` | Optional | Either `{"path": "...", "sha256": "...", "pinned_files_field": "files"}` or `{"literal": {...}}`. |
+| `assertions` | Recommended | List of fail-closed source assertions checked fresh on every `authenticate()` call. |
+| `lifecycle_fields` | Optional | Overrides the default lifecycle completeness guard fields (`active`, `status`, `state`, `include_in_current_index`, `removal_effective_version`). |
+| `reverse` / `daily` | Mode-dependent | Target edits, matching mode, `forbidden_disclosure_keys`, and renumbering rules (or mode sub-objects for `variant_groups`, `daily_reorder`, `exact_subset`, `exact_corpus`). |
+
+### Supported row operations (standard mode)
+
+Inside `reverse.edits` and `daily.edits`:
+
+- `retire_row`: sets `active`, `status`, `removed_marker`, `removal_effective_version`, and optional `current_status` / `extra_fields`.
+- `attach_disclosure_note`: parses `source_disclosure` JSON and either merges `disclosure_key` into existing source objects (`"mode": "merge_into_sources"`) or appends a new source object (`"mode": "append"`), updating `source_disclosure_count` when present. Supports `$proof.path`, `$proof.sha256`, `$original.<field>`, and `$new.<field>` placeholders.
+- `set_fields`: merges `fields` onto matched rows.
+- `add_row`: materializes a new row from an inline `row` object or by cloning `from_identity_key`, applying `fields` and `post_edits`, and inserting at `position` (`"append"`, `{"index": N}`, `{"after_identity_key": "..."}`, or `{"before_identity_key": "..."}`).
+- `remove_from_daily`: removes `target_identity_key` / `target_identity_keys` (optionally scoped by `"dates"`) and renumbers `reading_order` when `renumber_reading_order` is true (default).
+
+## 3. Worked Example: The `pk6_release` Pilot
+
+`repairs/pk6_release.json` replaced the hand-coded projection/inverse logic in `pk6_release_repairs.py`:
+
+```json
+{
+  "schema": "lectionary-repair-spec-v1",
+  "name": "PK6",
+  "error_prefix": "PK6",
+  "fixture": {
+    "path": "sources/revelation-review-1.3.10/published-1.3.9-PK6-targets.json.gz",
+    "sha256": "92dfe0ff360c8a10b7771ec089d76a734b1585f0979202f83a8829354c48857a"
+  },
+  "proof": {
+    "path": "sources/revelation-review-1.3.10/PK6-source-review.json",
+    "sha256": "337e30219dd476a21d7cc98734589efe1cb766acbc896d02866ec432555f35eb",
+    "pinned_files_field": "files"
+  },
+  "reverse": {
+    "fixture_key": "reverse_rows",
+    "match_mode": "identity_or_locator",
+    "require_all_targets": true,
+    "forbidden_disclosure_keys": ["historical_reference_review"],
+    "edits": [
+      {
+        "op": "attach_disclosure_note",
+        "target_identity_key": "rid_51b705f0fe56936ed731",
+        "disclosure_key": "historical_reference_review",
+        "mode": "merge_into_sources",
+        "include_proof": true,
+        "extra": {
+          "disposition": "local_transcription_error_inactive_audit_witness",
+          "source_review_path": "$proof.path",
+          "source_review_sha256": "$proof.sha256"
+        }
+      },
+      {
+        "op": "retire_row",
+        "target_identity_key": "rid_51b705f0fe56936ed731",
+        "active": false,
+        "status": "removed",
+        "current_status": "historical_witness",
+        "removed_marker": "removed_by_PK6_local_transcription_error_review",
+        "removal_effective_version": "1.3.10"
+      }
+    ]
+  },
+  "daily": {
+    "fixture_key": "daily",
+    "forbidden_disclosure_keys": ["historical_reference_review"],
+    "edits": [
+      {
+        "op": "remove_from_daily",
+        "target_identity_key": "rid_51b705f0fe56936ed731",
+        "renumber_reading_order": true
+      }
+    ]
+  }
+}
+```
+
+In `pk6_release_repairs.py`, the public entry points simply delegate to `_LAYER = repair_engine.load_layer('repairs/pk6_release.json')`, preserving the existing module interface imported by frozen replay scripts and tests.
+
+## 4. Source Assertions
+
+`RepairLayer.authenticate()` rejects path escapes or symlinks and verifies every declared assertion before any row is projected or inverted:
+
+- `pinned_sha256`: verifies exact SHA-256 digest of `path` (supports `out/sources/...` resolution via `source_paths.py`).
+- `file_contains`: asserts `substring` exists in `path` (or `path_from_proof`).
+- `file_line_equals`: asserts line `line` (1-based, optional `"strip": true`) equals `expected`.
+- `file_line_contains`: asserts line `line` contains `substring`.
+- `file_line_startswith`: asserts line `line` starts with `prefix`.
+- `sqlite_query`: opens SQLite database `path` read-only with `?mode=ro&immutable=1` and asserts `[list(r) for r in conn.execute(query).fetchall()] == expected`.
+
+## 5. How the Derived Inverse Works
+
+Every layer derives its exact inverse from the declaration plus its authenticated predecessor fixture — never hand-written reverse code:
+
+1. **Predecessor baseline authentication**: `baseline()` reads and SHA-256-verifies the frozen `fixture` JSON.
+2. **Forward vs. inverse state check**: For each matched row (or ordered daily array), `_check()` enforces exact cell and `lifecycle_fields` equality against `originals` (forward) or `expected` (inverse).
+3. **Minimal field rewriting**: `_rewrite()` replaces only the fields introduced or modified by the edit, removes fields added strictly by that edit, and preserves unrelated foreign fields attached by neighboring layers.
+4. **Daily removals & additions**: `restore_daily()` restores removed rows from `originals` into their original positions and restores original `reading_order` values when `renumber_reading_order` is enabled, dropping rows added by `add_row`.
+5. **Completeness, replay & wrong-date guards**: Missing or duplicated targets, `forbidden_disclosure_keys` on unrelated contexts/dates, or tampered post-edit rows fail closed with `ValueError`. Replaying an already-projected input restores to the predecessor first and re-projects to guarantee idempotency.
+
+## 6. Adding a New Correction & Registry Ordering
+
+To add a release correction for version `1.3.x`:
+
+1. Freeze any new source receipts under `sources/` and generate an immutable predecessor fixture snapshot if needed (never edit existing hash-pinned files under `sources/` or `tests/fixtures/`).
+2. Create `repairs/<correction_name>.json` using `lectionary-repair-spec-v1`.
+3. Register the spec at the appropriate position in [repairs/registry.json](../repairs/registry.json) with `id`, `spec`, `spec_name`, `module`, `release_version`, `scope`, and `apply_stage`.
+4. Add a thin wrapper module if release scripts or tests import by module name, and wire it into [scripts/apply_review_repairs.py](../scripts/apply_review_repairs.py) and [scripts/review_release_contract.py](../scripts/review_release_contract.py) in registry order.
+5. Verify staging: `repairs/` is copied as a directory by `tests/helpers/copy_review_build_inputs.cjs` so isolated Node/build sandboxes load every spec and `repairs/registry.json`.
+6. Run `tests/test_repair_registry.py` (verifies every `repairs/*.json` spec is registered and executed/inverted in exact registry order) plus dedicated unit/parity tests.
+
+## 7. Verification (Rule 3 Package Invariance)
+
+After any change to repair specs, `repair_engine.py`, or build scripts, prove that existing published package bytes are unchanged (or change only as intended for a versioned release):
+
+1. Commit all changes so the git tree is clean.
+2. Build the npm package with vault publishing disabled:
+   ```bash
+   LECTIONARY_DISABLE_VAULT_PUBLISH=1 PYTHONHASHSEED=0 \
+     uv run --python 3.11 --with-requirements requirements-test.txt \
+     node scripts/build_npm_package.mjs
+   ```
+3. Inspect package diffs:
+   ```bash
+   git diff --stat packages/
+   git diff packages/lectionary-data/meta.json
+   ```
+   Only `packages/lectionary-data/meta.json` may differ, and only in `source_repo_commit` and `generated_at`. Restore it with:
+   ```bash
+   git checkout -- packages/lectionary-data/meta.json
+   ```
+4. Run `LECTIONARY_DISABLE_VAULT_PUBLISH=1 npm test` before pushing.
