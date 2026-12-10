@@ -1,0 +1,338 @@
+{
+  "schema": "lectionary-repair-spec-v1",
+  "name": "holy_week_continuation",
+  "mode": "exact_subset",
+  "error_prefix": "Holy Week continuation",
+  "source_dir": "sources/holy-week-continuation-1.3.12/",
+  "marker": "holy_week_continuation_json",
+  "hold_marker": "held_wrong_context_holy_week_1.3.12",
+  "new_id": "rid_5e19e735d67290e758ed",
+  "fixture": {
+    "path": "tests/fixtures/holy-week-continuation-published-1.3.11.json.gz",
+    "sha256": "8f0f938699ea7073beaee0ac70708e04fbbc9bb9ad875e1f66c42b85a31e8b25"
+  },
+  "secondary_fixtures": {
+    "published_reverse": {
+      "path": "tests/fixtures/holy-week-continuation-reverse-1.3.11.jsonl.gz",
+      "sha256": "0f69b27574f82354e6e0fbac895c55855ae2bd8d9eefb90df9f0d8902ea0849f",
+      "format": "jsonl.gz"
+    }
+  },
+  "assertions": [
+    {
+      "type": "pinned_sha256",
+      "path": "tests/fixtures/holy-week-continuation-published-1.3.11.json.gz",
+      "sha256": "8f0f938699ea7073beaee0ac70708e04fbbc9bb9ad875e1f66c42b85a31e8b25"
+    },
+    {
+      "type": "pinned_sha256",
+      "path": "sources/holy-week-continuation-1.3.12/source-plan-receipt.json",
+      "sha256": "1945e180cadea178cfb67d1b46e86862a4b8322ee434d449cc9b562dd5c9febc"
+    },
+    {
+      "type": "pinned_sha256",
+      "path": "sources/holy-week-continuation-1.3.12/capture-receipt.json",
+      "sha256": "1d2cb394d9fd0a1ba2f59730affd13213582d55efec8991cea7b9034bf3221f9"
+    },
+    {
+      "type": "pinned_sha256",
+      "path": "sources/coptic-reader/pascha-resolution-qualified-2026-10-25/fresh-pascha/friday--12th-hour.txt",
+      "sha256": "9a6bd0b11b67fa6d3cfbe10a99b84a085796b8b3e886ddec4d191ef02dbe2e0e"
+    },
+    {
+      "type": "pinned_sha256",
+      "path": "sources/katameros-api/Core/Factories/Feasts/PaschaWednesday.cs",
+      "sha256": "d20d188c35ccd3321bda95d06051ab42d0fa373dad0417f13b7cf150c5fb53fc"
+    },
+    {
+      "type": "pinned_sha256",
+      "path": "sources/katameros-api/Core/Factories/Feasts/PaschaFriday.cs",
+      "sha256": "8d0b0ebe09ea8b4fbcc4fbb0d395bead0b1468c44d2ffc8876d3800c76dbf164"
+    },
+    {
+      "type": "pinned_sha256",
+      "path": "sources/katameros-api/Core/Factories/FeastsFactory.cs",
+      "sha256": "ca78d610bb1d7c5463432c5c4947f29f01dd71f738d867ebafd171e00781ea50"
+    },
+    {
+      "type": "pinned_sha256",
+      "path": "out/sources/St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt",
+      "sha256": "d37ef1df5ff9e5caadfe77a2b45a6e21b66bf69005715c93ed11e7004f1c872d"
+    }
+  ],
+  "exact_subset": {
+    "recognize_any": [
+      {
+        "has_key": "holy_week_continuation_json"
+      },
+      {
+        "field_contains": {
+          "source_disclosure": "holy_week_continuation"
+        }
+      },
+      {
+        "match": {
+          "source_family": "coptic_reader_source_derived_holy_week_continuation"
+        }
+      },
+      {
+        "match": {
+          "identity_key": "rid_5e19e735d67290e758ed",
+          "occasion": "Wednesday Eve",
+          "service_hour": "Eleventh Hour"
+        }
+      }
+    ],
+    "proof_variants": {
+      "hold": {
+        "template": {
+          "version": "1.3.12",
+          "kind": "wrong_night_working_witness_hold",
+          "source_path": "sources/holy-week-continuation-1.3.12/capture-receipt.json",
+          "source_sha256": "1d2cb394d9fd0a1ba2f59730affd13213582d55efec8991cea7b9034bf3221f9",
+          "heading_line": 124,
+          "printed_reference": "$row.canonical_mt_ref",
+          "eligible_dates": [
+            "2026-04-08",
+            "2027-04-28",
+            "2028-04-12"
+          ],
+          "recurring_proper": true,
+          "capture_selected_year": null,
+          "capture_context": "generic Pascha menu; not selected-date attestations",
+          "fresh_app_verification": false,
+          "date": null,
+          "qualification": "Wrong-night curated transcription, not a Reader appointment here. Original witness cells retained; no universal historical removal or removal date asserted.",
+          "evidence_kind": "factual_capture_receipt",
+          "archived_source_sha256": "10d981e8fa068a4b49a7227f62955a3a26f1efbc785f514cb274277fc5434443",
+          "archived_source_publicly_distributed": false
+        },
+        "add_source": false
+      },
+      "qualify": {
+        "template": {
+          "version": "1.3.12",
+          "kind": "burial_gospel_qualification",
+          "source_path": "sources/coptic-reader/pascha-resolution-qualified-2026-10-25/fresh-pascha/friday--12th-hour.txt",
+          "source_sha256": "9a6bd0b11b67fa6d3cfbe10a99b84a085796b8b3e886ddec4d191ef02dbe2e0e",
+          "heading_line": "$lookup.heading_line",
+          "printed_reference": "$row.canonical_mt_ref",
+          "eligible_dates": [
+            "2026-04-10",
+            "2027-04-30",
+            "2028-04-14"
+          ],
+          "recurring_proper": true,
+          "capture_selected_year": 2026,
+          "capture_context": "selected 2026 Great Friday capture; recurring proper applied in shipped years",
+          "fresh_app_verification": false,
+          "date": "$date",
+          "qualification": "Exact existing Gospel endpoints; retained Reader body and source order; no Jonah activation or Psalm alignment approval",
+          "source_ordinal": "$lookup.source_ordinal"
+        },
+        "lookup_field": "canonical_mt_ref",
+        "lookup": {
+          "Matt 27:57-61": {
+            "source_ordinal": 1,
+            "heading_line": 182
+          },
+          "Mark 15:42-16:1": {
+            "source_ordinal": 2,
+            "heading_line": 232
+          },
+          "Lk 23:50-56": {
+            "source_ordinal": 3,
+            "heading_line": 272
+          },
+          "Jn 19:38-42": {
+            "source_ordinal": 4,
+            "heading_line": 312
+          }
+        },
+        "add_source": true,
+        "source": {
+          "source_family": "coptic_reader_source_derived_holy_week_continuation",
+          "source_kind": "pascha_day_hour",
+          "source_title": "Retained Coptic Reader recurring Pascha proper",
+          "source_edition": "Retained English service; generic-menu versus selected-2026 capture explicitly qualified",
+          "source_locator": "sources/coptic-reader/pascha-resolution-qualified-2026-10-25/fresh-pascha/friday--12th-hour.txt:line {heading_line}; sha256=9a6bd0b11b67fa6d3cfbe10a99b84a085796b8b3e886ddec4d191ef02dbe2e0e"
+        }
+      },
+      "eve_replacement": {
+        "template": {
+          "version": "1.3.12",
+          "kind": "eve_of_thursday_gospel_replacement",
+          "source_path": "sources/holy-week-continuation-1.3.12/capture-receipt.json",
+          "source_sha256": "1d2cb394d9fd0a1ba2f59730affd13213582d55efec8991cea7b9034bf3221f9",
+          "heading_line": 124,
+          "printed_reference": "John 12:44-50",
+          "eligible_dates": [
+            "2026-04-08",
+            "2027-04-28",
+            "2028-04-12"
+          ],
+          "recurring_proper": true,
+          "capture_selected_year": null,
+          "capture_context": "generic Pascha menu; not selected-date attestations",
+          "fresh_app_verification": false,
+          "date": "$date",
+          "qualification": "Gospel only; Jeremiah 8:4-10 heading/body endpoint and Psalm 61:4,1 coordinate alignment remain held",
+          "evidence_kind": "factual_capture_receipt",
+          "archived_source_sha256": "10d981e8fa068a4b49a7227f62955a3a26f1efbc785f514cb274277fc5434443",
+          "archived_source_publicly_distributed": false
+        },
+        "add_source": true,
+        "source": {
+          "source_family": "coptic_reader_source_derived_holy_week_continuation",
+          "source_kind": "pascha_day_hour",
+          "source_title": "Retained Coptic Reader recurring Pascha proper",
+          "source_edition": "Retained English service; generic-menu versus selected-2026 capture explicitly qualified",
+          "source_locator": "sources/holy-week-continuation-1.3.12/capture-receipt.json#/readings/2; receipt sha256=1d2cb394d9fd0a1ba2f59730affd13213582d55efec8991cea7b9034bf3221f9; archived heading line 124; archived sha256=10d981e8fa068a4b49a7227f62955a3a26f1efbc785f514cb274277fc5434443; full capture retained locally, not publicly distributed"
+        }
+      }
+    },
+    "actions": {
+      "hold": {
+        "proof_variant": "hold",
+        "set_fields": {
+          "current_status": "pending_coptic_reader_review",
+          "active": false,
+          "removed_marker": "held_wrong_context_holy_week_1.3.12"
+        }
+      },
+      "qualify": {
+        "proof_variant": "qualify",
+        "source_proof_key": "holy_week_continuation",
+        "set_fields": {
+          "current_status": "current_confirmed_coptic_reader"
+        }
+      },
+      "replace_new": {
+        "proof_variant": "eve_replacement",
+        "source_proof_key": "holy_week_continuation",
+        "copy_source_fields": true,
+        "replace_fields": {
+          "identity_key": "rid_5e19e735d67290e758ed",
+          "canonical_mt_ref": "Jn 12:44-50",
+          "canonical_lxx_ref": "Jn 12:44-50",
+          "display_ref": "Jn 12:44-50",
+          "current_status": "current_confirmed_coptic_reader",
+          "removed_marker": "",
+          "source_disclosure": "[]",
+          "source_disclosure_count": "0",
+          "spans_json": [
+            {
+              "book": "Jn",
+              "chapter_start": 12,
+              "chapter_end": 12,
+              "verse_start": 44,
+              "verse_end": 50,
+              "source_ref": "John 12:44-50",
+              "source_convention": "modern_english_reference",
+              "canonical_mt_ref": "Jn 12:44-50",
+              "canonical_lxx_ref": "Jn 12:44-50",
+              "confidence": "source_qualified",
+              "validation_basis": "Factual capture receipt records original independent review of retained heading and selected Gospel body, archived lines 147-164; full capture retained locally, not publicly distributed"
+            }
+          ]
+        },
+        "if_present_fields": {
+          "provenance": "Retained Reader named recurring proper; generic-menu capture, not dated 2027/2028 attestations",
+          "authority_tier": "primary_reader_source"
+        }
+      }
+    },
+    "reverse": {
+      "fixture_key": "reverse",
+      "key_fields": [
+        "identity_key",
+        "source_family",
+        "source_kind",
+        "occasion",
+        "service_section",
+        "service_hour",
+        "slot"
+      ],
+      "rules": [
+        {
+          "match": {
+            "occasion": "Wednesday Eve"
+          },
+          "action": "hold"
+        },
+        {
+          "match": {},
+          "action": "qualify"
+        }
+      ],
+      "append": {
+        "template_match": {
+          "occasion": "Wednesday Eve",
+          "slot": "Gospel"
+        },
+        "action": "replace_new"
+      },
+      "membership": {
+        "module": "final_site_review_repairs",
+        "function": "verify_successor_membership",
+        "additions": 1,
+        "removals": 0
+      },
+      "drift_error": "Holy Week continuation complete source/context/lifecycle/coordinate drift"
+    },
+    "daily": {
+      "fixture_key": "daily",
+      "renumber_reading_order": true,
+      "wrong_date_error": "Holy Week continuation wrong daily date",
+      "drift_error": "Holy Week continuation complete source/context/lifecycle/coordinate drift",
+      "groups": [
+        {
+          "name": "eve_dates",
+          "dates": [
+            "2026-04-08",
+            "2027-04-28",
+            "2028-04-12"
+          ],
+          "rules": [
+            {
+              "match": {
+                "pascha_service": "eve_of_thursday",
+                "service_hour": "Eleventh Hour",
+                "slot": "Gospel"
+              },
+              "action": "replace_new"
+            },
+            {
+              "match": {
+                "pascha_service": "eve_of_thursday",
+                "service_hour": "Eleventh Hour"
+              },
+              "drop": true
+            }
+          ]
+        },
+        {
+          "name": "friday_dates",
+          "dates": [
+            "2026-04-10",
+            "2027-04-30",
+            "2028-04-14"
+          ],
+          "pre_normalize_module": "good_friday_order_review",
+          "pre_normalize_function": "restore_daily_order",
+          "post_reorder_spec": "repairs/good_friday_order.json",
+          "rules": [
+            {
+              "match": {
+                "occasion": "Good Friday",
+                "service_hour": "Twelfth Hour",
+                "slot": "Gospel"
+              },
+              "action": "qualify"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

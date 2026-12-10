@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import gzip
 import hashlib
+import importlib
 import json
 import sqlite3
 from functools import lru_cache
@@ -258,6 +259,100 @@ def _insert_at_position(
     raise ValueError(f'Unsupported add_row position: {position}')
 
 
+def _matches_fields(row: dict[str, Any], match: dict[str, Any]) -> bool:
+    return all(row.get(k) == v for k, v in match.items())
+
+
+def _matches_any_clause(row: dict[str, Any], clauses: list[dict[str, Any]] | tuple[dict[str, Any], ...]) -> bool:
+    for clause in clauses:
+        if 'has_key' in clause and clause['has_key'] in row:
+            return True
+        if 'field_contains' in clause and all(
+            sub in str(row.get(k, '')) for k, sub in clause['field_contains'].items()
+        ):
+            return True
+        if 'match' in clause and _matches_fields(row, clause['match']):
+            return True
+    return False
+
+
+def _render_proof_template(
+    value: Any,
+    row: dict[str, Any],
+    lookup_entry: dict[str, Any] | None,
+    date: str | None,
+) -> Any:
+    if isinstance(value, str):
+        if value == '$date':
+            return date
+        if value.startswith('$row.'):
+            return row.get(value[len('$row.'):])
+        if value.startswith('$lookup.'):
+            if lookup_entry is None:
+                raise ValueError('Proof template requires lookup entry')
+            return lookup_entry[value[len('$lookup.'):]]
+        return value
+    if isinstance(value, list):
+        return [_render_proof_template(item, row, lookup_entry, date) for item in value]
+    if isinstance(value, dict):
+        return {k: _render_proof_template(v, row, lookup_entry, date) for k, v in value.items()}
+    return copy.deepcopy(value)
+
+
+def _apply_subset_action(
+    row: dict[str, Any],
+    action_name: str,
+    actions: dict[str, Any],
+    variants: dict[str, Any],
+    *,
+    marker: str | None,
+    date: str | None = None,
+) -> dict[str, Any]:
+    action = actions[action_name]
+    variant = variants[action['proof_variant']]
+    lookup_entry = None
+    if 'lookup' in variant:
+        lookup_entry = variant['lookup'][row[variant['lookup_field']]]
+    proof = _render_proof_template(variant['template'], row, lookup_entry, date)
+
+    source_entry = None
+    if variant.get('add_source'):
+        source_entry = copy.deepcopy(variant['source'])
+        if 'source_locator' in source_entry:
+            source_entry['source_locator'] = source_entry['source_locator'].format(**proof)
+        proof_key = action.get('source_proof_key')
+        if proof_key:
+            source_entry[proof_key] = proof
+
+    updated = copy.deepcopy(row)
+    for k, v in action.get('replace_fields', {}).items():
+        if k == 'spans_json' and isinstance(v, list):
+            updated[k] = _json(v)
+        else:
+            updated[k] = copy.deepcopy(v)
+    if action.get('copy_source_fields') and source_entry is not None:
+        proof_key = action.get('source_proof_key')
+        for k, v in source_entry.items():
+            if k != proof_key:
+                updated[k] = copy.deepcopy(v)
+    for k, v in action.get('if_present_fields', {}).items():
+        if k in updated:
+            updated[k] = copy.deepcopy(v)
+
+    if marker:
+        updated[marker] = _json(proof)
+    if 'source_disclosure' in updated:
+        sources = json.loads(updated['source_disclosure'])
+        if source_entry is not None:
+            sources.append(source_entry)
+        updated['source_disclosure'] = _json(sources)
+        updated['source_disclosure_count'] = str(len(sources))
+
+    for k, v in action.get('set_fields', {}).items():
+        updated[k] = copy.deepcopy(v)
+    return updated
+
+
 class RepairLayer:
     """Compiled runtime handle for a declarative repair specification."""
 
@@ -280,6 +375,22 @@ class RepairLayer:
             prefix=self.prefix,
         )
         if self.fixture_cfg['path'].endswith('.gz'):
+            return _decode_json_gz(raw)
+        return json.loads(raw.decode('utf-8'))
+
+    def read_fixture(self, name: str, *, root: Path | None = None) -> Any:
+        """Read and authenticate a named secondary fixture declared in the spec."""
+        cfg = self.spec['secondary_fixtures'][name]
+        raw = _read_authenticated(
+            cfg['path'],
+            cfg['sha256'],
+            root=self.root if root is None else root,
+            prefix=self.prefix,
+        )
+        fmt = cfg.get('format', 'json')
+        if fmt == 'jsonl.gz':
+            return [json.loads(line) for line in gzip.decompress(raw).splitlines()]
+        if fmt == 'json.gz' or cfg['path'].endswith('.gz'):
             return _decode_json_gz(raw)
         return json.loads(raw.decode('utf-8'))
 
@@ -783,15 +894,240 @@ class RepairLayer:
                 output[group[0][0]] = restored
         return [row for row in output if row is not None]
 
+    def _exact_subset_reverse_pair(self, *, root: Path | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        cfg = self.spec['exact_subset']
+        rev_cfg = cfg['reverse']
+        frozen = self.baseline(root=root)
+        before = frozen[rev_cfg.get('fixture_key', 'reverse')]
+        variants = cfg.get('proof_variants', {})
+        actions = cfg.get('actions', {})
+        marker = self.spec.get('marker')
+        after: list[dict[str, Any]] = []
+        for row in before:
+            for rule in rev_cfg['rules']:
+                if _matches_fields(row, rule.get('match', {})):
+                    after.append(
+                        _apply_subset_action(
+                            row, rule['action'], actions, variants, marker=marker,
+                        )
+                    )
+                    break
+        append_cfg = rev_cfg.get('append')
+        if append_cfg is not None:
+            template = next(r for r in before if _matches_fields(r, append_cfg['template_match']))
+            after.append(
+                _apply_subset_action(
+                    template, append_cfg['action'], actions, variants, marker=marker,
+                )
+            )
+        return before, after
+
+    def _verify_exact_subset_membership(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        root: Path | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> dict[str, Any]:
+        cfg = self.spec['exact_subset']['reverse']
+        mem = cfg['membership']
+        restored = self._restore_exact_subset_reverse(
+            rows, root=root, authenticate_fn=authenticate_fn,
+        )
+        earlier = importlib.import_module(mem['module'])
+        result = getattr(earlier, mem['function'])(restored)
+        additions = int(mem.get('additions', 0))
+        removals = int(mem.get('removals', 0))
+        return {
+            'row_count': result['row_count'] + additions - removals,
+            'predecessor_rows': result['row_count'],
+            'additions': additions,
+            'removals': removals,
+        }
+
+    def _project_exact_subset_reverse(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        root: Path | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        effective_root = self.root if root is None else root
+        if authenticate_fn is not None:
+            authenticate_fn()
+        else:
+            self.authenticate(root=effective_root)
+        cfg = self.spec['exact_subset']
+        rev_cfg = cfg['reverse']
+        recognize = cfg.get('recognize_any', ())
+        if any(_matches_any_clause(r, recognize) for r in rows):
+            restored = self._restore_exact_subset_reverse(
+                rows, root=effective_root, authenticate_fn=authenticate_fn,
+            )
+            return self._project_exact_subset_reverse(
+                restored, root=effective_root, authenticate_fn=authenticate_fn,
+            )
+        key_fields = tuple(rev_cfg['key_fields'])
+        before, after = self._exact_subset_reverse_pair(root=effective_root)
+        key_of = lambda r: tuple(r.get(f, '') for f in key_fields)
+        keys = {key_of(r) for r in before}
+        owned = [r for r in rows if key_of(r) in keys]
+        drift_error = rev_cfg.get('drift_error') or f'{self.prefix} complete reverse drift'
+        if _json(owned) != _json(before):
+            raise ValueError(drift_error)
+        has_append = 'append' in rev_cfg
+        paired_after = after[:-1] if has_append else after
+        replacements = {key_of(a): b for a, b in zip(before, paired_after)}
+        result = [copy.deepcopy(replacements.get(key_of(r), r)) for r in rows]
+        if has_append:
+            result.append(copy.deepcopy(after[-1]))
+        if 'membership' in rev_cfg:
+            self._verify_exact_subset_membership(
+                result, root=effective_root, authenticate_fn=authenticate_fn,
+            )
+        return result
+
+    def _restore_exact_subset_reverse(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        root: Path | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        effective_root = self.root if root is None else root
+        if authenticate_fn is not None:
+            authenticate_fn()
+        else:
+            self.authenticate(root=effective_root)
+        cfg = self.spec['exact_subset']
+        rev_cfg = cfg['reverse']
+        key_fields = tuple(rev_cfg['key_fields'])
+        before, after = self._exact_subset_reverse_pair(root=effective_root)
+        key_of = lambda r: tuple(r.get(f, '') for f in key_fields)
+        keys = {key_of(r) for r in before + after}
+        recognize = cfg.get('recognize_any', ())
+        owned = [r for r in rows if key_of(r) in keys or _matches_any_clause(r, recognize)]
+        drift_error = rev_cfg.get('drift_error') or f'{self.prefix} complete reverse drift'
+        if _json(owned) != _json(after):
+            raise ValueError(drift_error)
+        has_append = 'append' in rev_cfg
+        paired_after = after[:-1] if has_append else after
+        replacements = {key_of(b): a for a, b in zip(before, paired_after)}
+        appended_key = key_of(after[-1]) if has_append else None
+        return [
+            copy.deepcopy(replacements.get(key_of(r), r))
+            for r in rows
+            if appended_key is None or key_of(r) != appended_key
+        ]
+
+    def _exact_subset_daily_pair(
+        self,
+        date: str,
+        *,
+        root: Path | None = None,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, Any]]:
+        cfg = self.spec['exact_subset']
+        daily_cfg = cfg['daily']
+        group = next(g for g in daily_cfg['groups'] if date in g['dates'])
+        frozen = self.baseline(root=root)
+        before = frozen[daily_cfg.get('fixture_key', 'daily')][date]
+        variants = cfg.get('proof_variants', {})
+        actions = cfg.get('actions', {})
+        marker = self.spec.get('marker')
+        after: list[dict[str, Any]] = []
+        for row in before:
+            matched = False
+            for rule in group.get('rules', ()):
+                if _matches_fields(row, rule.get('match', {})):
+                    matched = True
+                    if not rule.get('drop'):
+                        after.append(
+                            _apply_subset_action(
+                                row, rule['action'], actions, variants, marker=marker, date=date,
+                            )
+                        )
+                    break
+            if not matched:
+                after.append(copy.deepcopy(row))
+        if 'post_reorder_spec' in group:
+            reorder_layer = load_layer(group['post_reorder_spec'], root=self.root)
+            after = reorder_layer.apply_daily_reorder(after)
+        if daily_cfg.get('renumber_reading_order', True):
+            for i, row in enumerate(after, 1):
+                row['reading_order'] = i
+        return before, after, group
+
+    def _daily_exact_subset(
+        self,
+        rows: list[dict[str, Any]],
+        date: str,
+        *,
+        inverse: bool,
+        root: Path | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        cfg = self.spec['exact_subset']
+        daily_cfg = cfg['daily']
+        recognize = cfg.get('recognize_any', ())
+        all_dates = [d for g in daily_cfg['groups'] for d in g['dates']]
+        if date not in all_dates:
+            if any(_matches_any_clause(r, recognize) for r in rows):
+                raise ValueError(daily_cfg.get('wrong_date_error') or f'{self.prefix} wrong daily date')
+            return copy.deepcopy(rows)
+        effective_root = self.root if root is None else root
+        if authenticate_fn is not None:
+            authenticate_fn()
+        else:
+            self.authenticate(root=effective_root)
+        before, after, group = self._exact_subset_daily_pair(date, root=effective_root)
+        drift_error = daily_cfg.get('drift_error') or f'{self.prefix} complete daily drift'
+        if inverse:
+            if _json(rows) != _json(after):
+                raise ValueError(drift_error)
+            if 'post_reorder_spec' in group:
+                reorder_layer = load_layer(group['post_reorder_spec'], root=self.root)
+                return reorder_layer.apply_daily_reorder(before)
+            return copy.deepcopy(before)
+        if any(_matches_any_clause(r, recognize) for r in rows):
+            if _json(rows) != _json(after):
+                raise ValueError(drift_error)
+            return copy.deepcopy(after)
+        normalized = rows
+        if 'pre_normalize_module' in group:
+            mod = importlib.import_module(group['pre_normalize_module'])
+            normalized = getattr(mod, group.get('pre_normalize_function', 'restore_daily_order'))(rows, date)
+        if _json(normalized) != _json(before):
+            raise ValueError(drift_error)
+        return copy.deepcopy(after)
+
+    def verify_membership(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        root: Path | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> dict[str, Any]:
+        if self.spec.get('mode') == 'exact_subset':
+            return self._verify_exact_subset_membership(
+                rows, root=root, authenticate_fn=authenticate_fn,
+            )
+        raise ValueError(f'{self.prefix} does not declare membership verification')
+
     def project_rows(
         self,
         rows: list[dict[str, Any]],
         *,
         date: str | None = None,
+        root: Path | None = None,
         authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
     ) -> list[dict[str, Any]]:
-        if self.spec.get('mode') == 'variant_groups':
+        mode = self.spec.get('mode')
+        if mode == 'variant_groups':
             return self._transform_variant_groups(rows, date, inverse=False, authenticate_fn=authenticate_fn)
+        if mode == 'exact_subset':
+            if date is None:
+                return self._project_exact_subset_reverse(rows, root=root, authenticate_fn=authenticate_fn)
+            return self._daily_exact_subset(rows, date, inverse=False, root=root, authenticate_fn=authenticate_fn)
         return self.project_reverse(rows, authenticate_fn=authenticate_fn) if date is None else self.project_daily(rows, date, authenticate_fn=authenticate_fn)
 
     def restore_rows(
@@ -799,10 +1135,16 @@ class RepairLayer:
         rows: list[dict[str, Any]],
         *,
         date: str | None = None,
+        root: Path | None = None,
         authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
     ) -> list[dict[str, Any]]:
-        if self.spec.get('mode') == 'variant_groups':
+        mode = self.spec.get('mode')
+        if mode == 'variant_groups':
             return self._transform_variant_groups(rows, date, inverse=True, authenticate_fn=authenticate_fn)
+        if mode == 'exact_subset':
+            if date is None:
+                return self._restore_exact_subset_reverse(rows, root=root, authenticate_fn=authenticate_fn)
+            return self._daily_exact_subset(rows, date, inverse=True, root=root, authenticate_fn=authenticate_fn)
         return self.restore_reverse(rows, authenticate_fn=authenticate_fn) if date is None else self.restore_daily(rows, date, authenticate_fn=authenticate_fn)
 
     def apply_daily_reorder(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
