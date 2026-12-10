@@ -11,17 +11,55 @@ from scripts.check_release_preflight import (
     owner_commands,
     run_preflight,
 )
+from scripts.update_data_confidence import compute_counts, render_section, update_readme_text
 from scripts.verify_package_integrity import REQUIRED_PACKAGE_FILES
 
 
-def _setup_fake_repo(tmp_path: Path, *, pkg_version: str = "1.3.14", changelog_version: str = "1.3.14", predecessor: str = "1.3.13") -> tuple[Path, Path, Path, Path]:
+def _setup_fake_repo(
+    tmp_path: Path,
+    *,
+    pkg_version: str = "1.3.14",
+    changelog_version: str = "1.3.14",
+    predecessor: str = "1.3.13",
+    stale_readme: bool = False,
+    regressed_ratchet: bool = False,
+) -> tuple[Path, Path, Path, Path]:
     repo_root = tmp_path / "repo"
     package_dir = repo_root / "packages" / "lectionary-data"
-    package_dir.mkdir(parents=True)
+    daily_dir = package_dir / "data" / "daily"
+    daily_dir.mkdir(parents=True)
     (package_dir / "package.json").write_text(
         json.dumps({"name": "@andraws/lectionary-data", "version": pkg_version}),
         encoding="utf-8",
     )
+    (package_dir / "data" / "reverse_lectionary_index.jsonl").write_text(
+        json.dumps({"current_status": "current_confirmed_coptic_reader"}) + "\n",
+        encoding="utf-8",
+    )
+    (daily_dir / "lectionary-2026.json").write_text(
+        json.dumps({"2026-01-01": [{"current_status": "current_confirmed_coptic_reader"}]}),
+        encoding="utf-8",
+    )
+    counts = compute_counts(package_dir / "data")
+    readme_text = update_readme_text("# Repo\n\n## Tests\n", render_section(counts))
+    if stale_readme:
+        readme_text = readme_text.replace("100.00%", "0.00%")
+    (repo_root / "README.md").write_text(readme_text, encoding="utf-8")
+
+    tests_dir = repo_root / "tests"
+    tests_dir.mkdir(parents=True)
+    baseline = {
+        "schema_version": 1,
+        "package_version": pkg_version,
+        "confirmed_statuses": ["current_confirmed_coptic_reader"],
+        "reason": "Synthetic baseline",
+        **counts,
+    }
+    if regressed_ratchet:
+        baseline["daily"]["2026"]["by_status"]["current_confirmed_coptic_reader"] = 2
+        baseline["daily"]["2026"]["total"] = 2
+    (tests_dir / "quality_baseline.json").write_text(json.dumps(baseline), encoding="utf-8")
+
     changelog_path = repo_root / "CHANGELOG.md"
     changelog_path.write_text(f"# Changelog\n\n## {changelog_version}\n\n- Changes.\n", encoding="utf-8")
     releases_dir = repo_root / "docs" / "releases"
@@ -86,7 +124,7 @@ def test_preflight_all_checks_pass_and_never_publishes(tmp_path: Path) -> None:
     )
 
     assert report["status"] == "pass"
-    assert len(report["checks"]) == 10
+    assert len(report["checks"]) == 12
     assert all(item["passed"] for item in report["checks"])
     assert not any("publish" in cmd for cmd in recorded)
 
@@ -101,6 +139,8 @@ def test_preflight_fails_when_checks_fail(tmp_path: Path) -> None:
         pkg_version="1.3.13",
         changelog_version="1.3.13",
         predecessor="",
+        stale_readme=True,
+        regressed_ratchet=True,
     )
     runner, _ = _fake_runner_factory(
         dirty=True,
@@ -137,6 +177,8 @@ def test_preflight_fails_when_checks_fail(tmp_path: Path) -> None:
         "verify_package",
         "verify_source_manifest",
         "npm_pack_dry_run",
+        "data_confidence_fresh",
+        "quality_ratchet",
     }
     assert "missing=['README.md']" in failed["npm_pack_dry_run"]["detail"]
     assert "extra=['extra.txt']" in failed["npm_pack_dry_run"]["detail"]

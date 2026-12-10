@@ -16,21 +16,10 @@ from scripts.generate_release_receipt import (
     generate_receipt,
 )
 from scripts.verify_package_integrity import REQUIRED_PACKAGE_FILES
+from tests.helpers.release_test_utils import pack_from_registry
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASES_DIR = ROOT / "docs" / "releases"
-
-NETWORK_ERROR_MARKERS = (
-    "enotfound",
-    "eai_again",
-    "etimedout",
-    "econnreset",
-    "econnrefused",
-    "enetunreach",
-    "fetcherror",
-    "network",
-    "socket hang up",
-)
 
 
 def _write_synthetic_tarball(
@@ -48,23 +37,6 @@ def _write_synthetic_tarball(
             info.mtime = 0
             archive.addfile(info, io.BytesIO(payload))
     return tarball_path
-
-
-def _pack_from_registry(spec: str, dest_dir: Path) -> Path:
-    proc = subprocess.run(
-        ["npm", "pack", spec, "--pack-destination", str(dest_dir), "--ignore-scripts"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
-    if proc.returncode != 0:
-        combined = f"{proc.stdout}\n{proc.stderr}".casefold()
-        if any(marker in combined for marker in NETWORK_ERROR_MARKERS):
-            pytest.skip(f"Network unavailable fetching {spec}: {proc.stderr.strip()}")
-        raise AssertionError(f"npm pack {spec} failed unexpectedly: {proc.stderr}")
-    tarballs = list(dest_dir.glob("*.tgz"))
-    assert len(tarballs) == 1, f"Expected 1 tarball in {dest_dir}, found {tarballs}"
-    return tarballs[0]
 
 
 def test_offline_synthetic_receipt_and_cli(tmp_path: Path) -> None:
@@ -204,7 +176,7 @@ def _assert_1_3_13_artifact_fields(receipt: dict, committed: dict) -> None:
 
 def test_golden_receipt_matches_published_1_3_13_artifact_fields(tmp_path: Path) -> None:
     committed = json.loads((RELEASES_DIR / "lectionary-data-1.3.13.json").read_text(encoding="utf-8"))
-    tarball = _pack_from_registry("@andraws/lectionary-data@1.3.13", tmp_path)
+    tarball = pack_from_registry("@andraws/lectionary-data@1.3.13", tmp_path, ROOT)
 
     raw = tarball.read_bytes()
     actual_sha256 = hashlib.sha256(raw).hexdigest()
@@ -221,7 +193,7 @@ def test_golden_receipt_matches_published_1_3_13_artifact_fields(tmp_path: Path)
 @pytest.mark.slow
 def test_golden_receipt_matches_published_1_3_13_full_integrity(tmp_path: Path) -> None:
     committed = json.loads((RELEASES_DIR / "lectionary-data-1.3.13.json").read_text(encoding="utf-8"))
-    tarball = _pack_from_registry("@andraws/lectionary-data@1.3.13", tmp_path)
+    tarball = pack_from_registry("@andraws/lectionary-data@1.3.13", tmp_path, ROOT)
 
     receipt = generate_receipt("1.3.13", tarball)
     _assert_1_3_13_artifact_fields(receipt, committed)
@@ -230,7 +202,7 @@ def test_golden_receipt_matches_published_1_3_13_full_integrity(tmp_path: Path) 
 
 def test_golden_receipt_matches_committed_1_3_12_members(tmp_path: Path) -> None:
     committed = json.loads((RELEASES_DIR / "lectionary-data-1.3.12.json").read_text(encoding="utf-8"))
-    tarball = _pack_from_registry("@andraws/lectionary-data@1.3.12", tmp_path)
+    tarball = pack_from_registry("@andraws/lectionary-data@1.3.12", tmp_path, ROOT)
 
     receipt = generate_receipt("1.3.12", tarball, skip_integrity=True)
     assert receipt["package"] == committed["package"]

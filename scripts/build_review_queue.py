@@ -19,6 +19,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import source_paths
+from scripts.verify_package_integrity import is_removed_projection_row
 
 DEFAULT_PACKAGE_DATA_DIR = ROOT / "packages" / "lectionary-data" / "data"
 DEFAULT_OUT_DIR = ROOT / "docs" / "review-queue"
@@ -450,7 +451,7 @@ def build_queue_rows(
         status = str(row.get("current_status") or "")
         if status in EXCLUDED_REVERSE_STATUSES or status.startswith("superseded"):
             continue
-        if (row.get("status") == "removed" or row.get("active") is False) and status != "pending_coptic_reader_review":
+        if is_removed_projection_row(row) and status != "pending_coptic_reader_review":
             continue
         if _reverse_dedupe_key(row) in represented_reverse_keys:
             continue

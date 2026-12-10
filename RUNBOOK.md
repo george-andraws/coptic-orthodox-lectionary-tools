@@ -33,13 +33,13 @@ Synaxarium is separate. See [Synaxarium](#synaxarium).
 
 Use this ordered workflow for every `@andraws/lectionary-data` release (`X.Y.Z`). Publishing to npm stays a manual step performed by the repository owner.
 
-1. **Prepare corrections**: Author source-backed data corrections as declarative specs under `repairs/` and register them in `repairs/registry.json` (see [docs/REPAIR_CORRECTIONS.md](docs/REPAIR_CORRECTIONS.md)), then merge those changes to `main`.
-2. **Version bump branch**: From an up-to-date `main`, create a branch, bump `packages/lectionary-data/package.json` to `X.Y.Z`, add a `## X.Y.Z` section to `CHANGELOG.md` and release notes in `docs/releases/lectionary-data-X.Y.Z.md`, rebuild cleanly (`PYTHONHASHSEED=0 uv run --python 3.11 --with-requirements requirements-test.txt node scripts/build_npm_package.mjs`, leaving `LECTIONARY_VAULT_DIR` unset), verify `npm run verify:package` and full `npm test`, open a PR, merge to `main`, and sync `main` (`git checkout main && git pull --ff-only`).
+1. **Prepare corrections**: Author source-backed data corrections as declarative specs under `repairs/` and register them in `repairs/registry.json` (see [docs/REPAIR_CORRECTIONS.md](docs/REPAIR_CORRECTIONS.md)), then merge those changes to `main`. Use [docs/review-queue/README.md](docs/review-queue/README.md) (`npm run report:review-queue`) and `npm run report:upcoming -- --days 60` for the live review queue (`coptic-reader-check-sheet.md` is the preserved historical `1.3.8` check sheet).
+2. **Version bump branch**: From an up-to-date `main`, create a branch, bump `packages/lectionary-data/package.json` to `X.Y.Z`, add a `## X.Y.Z` section to `CHANGELOG.md` and release notes in `docs/releases/lectionary-data-X.Y.Z.md`, rebuild cleanly (`PYTHONHASHSEED=0 uv run --python 3.11 --with-requirements requirements-test.txt node scripts/build_npm_package.mjs`, leaving `LECTIONARY_VAULT_DIR` unset), refresh `README.md` (`npm run report:confidence -- --write`) and `tests/quality_baseline.json` (with a written `reason`), verify `npm run verify:package` and full `npm test`, open a PR, merge to `main`, and sync `main` (`git checkout main && git pull --ff-only`).
 3. **Release preflight**: Run the read-only preflight check on clean `main`:
    ```bash
    npm run release:check -- --version X.Y.Z
    ```
-   Confirm all 10 checks report `PASS` (`git_clean`, `git_branch_main`, `git_up_to_date`, `package_json_version`, `version_greater_than_registry`, `changelog_entry`, `predecessor_receipt_exists`, `verify_package`, `verify_source_manifest`, and `npm_pack_dry_run`).
+   Confirm all 12 checks report `PASS` (`git_clean`, `git_branch_main`, `git_up_to_date`, `package_json_version`, `version_greater_than_registry`, `changelog_entry`, `predecessor_receipt_exists`, `verify_package`, `verify_source_manifest`, `npm_pack_dry_run`, `data_confidence_fresh`, and `quality_ratchet`).
 4. **Owner publishes (manual owner step)**: Using the commands printed by `release:check`, the owner packs and publishes the exact tarball:
    ```bash
    cd packages/lectionary-data && npm pack --ignore-scripts

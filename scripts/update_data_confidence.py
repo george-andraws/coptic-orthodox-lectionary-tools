@@ -125,6 +125,53 @@ def check_readme(
     return True, "README.md Data confidence section matches committed package data."
 
 
+def validate_quality_ratchet(actual: dict[str, Any], baseline: dict[str, Any]) -> list[str]:
+    """Return failure messages if status counts regress or diverge from baseline."""
+    errors: list[str] = []
+    reason = baseline.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        errors.append("tests/quality_baseline.json must include a non-empty 'reason' string.")
+
+    confirmed_statuses = set(baseline.get("confirmed_statuses") or [CONFIRMED_STATUS])
+
+    def _compare_bucket(label: str, actual_bucket: dict[str, Any], base_bucket: dict[str, Any]) -> None:
+        actual_map = actual_bucket.get("by_status", {})
+        base_map = base_bucket.get("by_status", {})
+        for status in sorted(set(actual_map) | set(base_map)):
+            actual_val = int(actual_map.get(status, 0))
+            base_val = int(base_map.get(status, 0))
+            if actual_val == base_val:
+                continue
+            if status in confirmed_statuses and actual_val < base_val:
+                errors.append(
+                    f"{label} regression: confirmed status {status!r} fell from {base_val} to {actual_val}."
+                )
+            elif status not in confirmed_statuses and actual_val > base_val:
+                errors.append(
+                    f"{label} regression: non-confirmed status {status!r} rose from {base_val} to {actual_val}."
+                )
+            else:
+                errors.append(
+                    f"{label} drift: {status!r} changed from {base_val} to {actual_val}; "
+                    "update tests/quality_baseline.json with a written 'reason'."
+                )
+        if actual_bucket.get("total") != base_bucket.get("total"):
+            errors.append(
+                f"{label} total changed from {base_bucket.get('total')} to {actual_bucket.get('total')}."
+            )
+
+    _compare_bucket("reverse_index", actual["reverse_index"], baseline["reverse_index"])
+
+    actual_years = set(actual["daily"])
+    base_years = set(baseline["daily"])
+    if actual_years != base_years:
+        errors.append(f"daily year set changed: baseline={sorted(base_years)} actual={sorted(actual_years)}")
+    for year in sorted(actual_years & base_years):
+        _compare_bucket(f"daily/{year}", actual["daily"][year], baseline["daily"][year])
+
+    return errors
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Update or verify README.md Data confidence section.")
     group = parser.add_mutually_exclusive_group(required=True)

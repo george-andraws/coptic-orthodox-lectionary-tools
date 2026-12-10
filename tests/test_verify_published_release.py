@@ -15,18 +15,7 @@ from scripts.verify_published_release import (
     verify_published_data,
     verify_published_release,
 )
-
-NETWORK_ERROR_MARKERS = (
-    "enotfound",
-    "eai_again",
-    "etimedout",
-    "econnreset",
-    "econnrefused",
-    "enetunreach",
-    "fetcherror",
-    "network",
-    "socket hang up",
-)
+from tests.helpers.release_test_utils import is_network_error
 
 
 def _build_full_synthetic_tarball(tmp_path: Path, version: str = "1.3.99") -> Path:
@@ -148,8 +137,7 @@ def test_online_verify_published_1_3_13() -> None:
     try:
         report = verify_published_release("1.3.13")
     except RuntimeError as exc:
-        msg = str(exc).casefold()
-        if any(marker in msg for marker in NETWORK_ERROR_MARKERS):
+        if is_network_error(str(exc)):
             pytest.skip(f"Network unavailable verifying 1.3.13: {exc}")
         raise
     assert report["status"] == "pass"

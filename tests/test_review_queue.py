@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -168,12 +169,17 @@ def test_committed_review_queue_matches_package_and_open_questions() -> None:
     assert csv_path.is_file()
     assert readme_path.is_file()
 
+    readme_text = readme_path.read_text(encoding="utf-8")
+    as_of_match = re.search(r"as of \*\*(\d{4}-\d{2}-\d{2})\*\*", readme_text)
+    assert as_of_match, "Expected 'as of **YYYY-MM-DD**' header in docs/review-queue/README.md"
+    as_of_date = as_of_match.group(1)
+
     with csv_path.open(encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
         assert reader.fieldnames == CSV_COLUMNS
         rows = list(reader)
 
-    expected_rows, stats = build_queue_rows(as_of="2026-12-10")
+    expected_rows, stats = build_queue_rows(as_of=as_of_date)
     assert len(rows) == len(expected_rows)
     assert stats["unconfirmed_daily_occurrences"] == 11855
 
@@ -191,9 +197,14 @@ def test_committed_review_queue_matches_package_and_open_questions() -> None:
 
     assert daily_date_count == 11855
 
-    readme_text = readme_path.read_text(encoding="utf-8")
     for item in OPEN_QUESTIONS_RECONCILIATION:
         assert item["item"] in readme_text
+
+    open_q_text = (ROOT / "open_questions_for_george.md").read_text(encoding="utf-8")
+    root_q_labels = re.findall(r"^\-\s+\*\*(Q[A-Z0-9-]+)", open_q_text, flags=re.MULTILINE)
+    reconciled_items = {entry["item"] for entry in OPEN_QUESTIONS_RECONCILIATION}
+    assert root_q_labels
+    assert set(root_q_labels) <= reconciled_items
 
 
 def test_cli_runs_against_tmp_out_dir(tmp_path: Path) -> None:

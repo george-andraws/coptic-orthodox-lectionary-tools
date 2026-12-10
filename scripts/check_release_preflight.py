@@ -22,6 +22,11 @@ from scripts.generate_release_receipt import (
     find_predecessor_version,
     parse_semver,
 )
+from scripts.update_data_confidence import (
+    check_readme,
+    compute_counts,
+    validate_quality_ratchet,
+)
 from scripts.verify_package_integrity import REQUIRED_PACKAGE_FILES
 from scripts.verify_source_manifest import verify_source_manifest
 
@@ -74,6 +79,8 @@ def run_preflight(
     releases_dir: Path = DEFAULT_RELEASES_DIR,
     runner: Callable[..., subprocess.CompletedProcess[str]] = _default_run,
     source_manifest_verifier: Callable[[], dict[str, Any]] | None = None,
+    confidence_checker: Callable[[Path, Path], tuple[bool, str]] | None = None,
+    ratchet_checker: Callable[[Path, Path], list[str]] | None = None,
 ) -> dict[str, Any]:
     """Run all read-only preflight checks and return a structured report."""
     parse_semver(version)
@@ -249,6 +256,32 @@ def run_preflight(
                 )
         except (json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
             checks.append(CheckResult("npm_pack_dry_run", False, f"Invalid npm pack --json output: {exc}"))
+
+    # 11. data_confidence_fresh
+    readme_path = repo_root / "README.md"
+    data_dir = package_dir / "data"
+    try:
+        conf_fn = confidence_checker or check_readme
+        conf_ok, conf_msg = conf_fn(readme_path, data_dir)
+        checks.append(CheckResult("data_confidence_fresh", conf_ok, conf_msg))
+    except (FileNotFoundError, OSError, json.JSONDecodeError) as exc:
+        checks.append(CheckResult("data_confidence_fresh", False, f"Data confidence check failed: {exc}"))
+
+    # 12. quality_ratchet
+    baseline_path = repo_root / "tests" / "quality_baseline.json"
+    try:
+        if ratchet_checker is not None:
+            ratchet_errors = ratchet_checker(data_dir, baseline_path)
+        else:
+            baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+            actual = compute_counts(data_dir)
+            ratchet_errors = validate_quality_ratchet(actual, baseline)
+        if not ratchet_errors:
+            checks.append(CheckResult("quality_ratchet", True, "Quality ratchet matches tests/quality_baseline.json"))
+        else:
+            checks.append(CheckResult("quality_ratchet", False, "; ".join(ratchet_errors)))
+    except (FileNotFoundError, OSError, json.JSONDecodeError, KeyError) as exc:
+        checks.append(CheckResult("quality_ratchet", False, f"Quality ratchet check failed: {exc}"))
 
     passed = all(c.passed for c in checks)
     return {
