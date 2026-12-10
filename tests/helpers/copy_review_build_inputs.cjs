@@ -19,6 +19,7 @@ module.exports = function copyReviewBuildInputs(sourceRoot, fixtureRoot) {
   }
   for (const relative of [
     'scripts/apply_review_repairs.py',
+    'repairs',
     'out/data/reverse_lookup_crosswalk.csv',
     'out/data/katameros_cycle_passage_index.csv',
     'out/design/reverse_lectionary_presentation.csv',
