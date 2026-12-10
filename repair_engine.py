@@ -18,6 +18,7 @@ from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
+import repair_schema
 import source_paths
 
 ROOT = Path(__file__).resolve().parent
@@ -505,8 +506,7 @@ class RepairLayer:
     """Compiled runtime handle for a declarative repair specification."""
 
     def __init__(self, spec: dict[str, Any], *, root: Path = ROOT) -> None:
-        if spec.get('schema') != SCHEMA:
-            raise ValueError(f"Unsupported repair spec schema: {spec.get('schema')!r}")
+        repair_schema.validate_spec(spec, root=root)
         self.spec = spec
         self.root = root
         self.mode = spec.get('mode') or 'row_edits'
@@ -1072,7 +1072,10 @@ class RepairLayer:
 
 
 def load_spec(relative_path: str, *, root: Path = ROOT) -> dict[str, Any]:
-    return json.loads(_read_authenticated(relative_path, root=root, prefix='Repair').decode('utf-8'))
+    spec = json.loads(_read_authenticated(relative_path, root=root, prefix='Repair').decode('utf-8'))
+    repair_schema.validate_spec(spec, root=root)
+    repair_schema.validate_spec_membership(relative_path, root=root)
+    return spec
 
 
 def load_layer(relative_path: str, *, root: Path = ROOT) -> RepairLayer:

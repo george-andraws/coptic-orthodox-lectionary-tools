@@ -37,6 +37,7 @@ module.exports = function copyReviewBuildInputs(sourceRoot, fixtureRoot) {
     'tests/fixtures/jeremiah-published-1.3.12.json.gz',
     'sources/katameros-api/Core/Factories/Feasts/PaschaThursday.cs',
     'tests/fixtures/holy-week-continuation-published-1.3.11.json.gz',
+    'tests/fixtures/holy-week-continuation-reverse-1.3.11.jsonl.gz',
     'tests/fixtures/good-friday-published-1.3.11.json.gz',
     'sources/coptic-reader/pascha-resolution-qualified-2026-10-25/fresh-pascha/friday--12th-hour.txt',
     'sources/katameros-api/Core/Factories/Feasts/PaschaWednesday.cs',

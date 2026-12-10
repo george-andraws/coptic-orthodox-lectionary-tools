@@ -157,7 +157,16 @@ To add a release correction for version `1.3.x`:
 3. Register the spec at the appropriate position in [repairs/registry.json](../repairs/registry.json) with `id`, `spec`, `spec_name`, `module`, `release_version`, `scope`, and `apply_stage`.
 4. Add a thin wrapper module if release scripts or tests import by module name, and wire it into [scripts/apply_review_repairs.py](../scripts/apply_review_repairs.py) and [scripts/review_release_contract.py](../scripts/review_release_contract.py) in registry order.
 5. Verify staging: `repairs/` is copied as a directory by `tests/helpers/copy_review_build_inputs.cjs` so isolated Node/build sandboxes load every spec and `repairs/registry.json`.
-6. Run `tests/test_repair_registry.py` and `tests/test_declarative_correction_workflow.py` plus dedicated unit/parity tests.
+6. Run `tests/test_repair_validation.py`, `tests/test_repair_registry.py`, and `tests/test_declarative_correction_workflow.py` plus dedicated unit/parity tests.
+
+### Strict Schema Validation (`repair_schema.py`)
+
+Every declarative spec and registry manifest is strictly validated on load (`RepairLayer.__init__`, `load_spec`, and `repair_schema.validate_registry`) using standard-library checks (no runtime schema dependency):
+
+- **Unknown keys rejected at every level**: top-level keys must match the chosen `mode`, and nested blocks (`fixture`, `secondary_fixtures.*`, `proof`, `assertions[*]`, `reverse`/`daily` sections and edits, `variant_groups`/`variant_rules[*]`, `daily_reorder`, `exact_snapshot`, and `repairs/registry.json` entries) fail closed on unknown or missing required keys.
+- **Exact SHA-256 and path hygiene**: all structural `sha256` / literal `*_sha256` digests must be 64 lowercase hexadecimal characters (`$proof.*` template references excepted), and every path must be normalized repository-relative, free of `..` traversal or symlinks, and resolve to an existing file (or directory for `source_dir`).
+- **1-to-1 Registry Contract**: loading any `repairs/*.json` spec when `repairs/registry.json` is present verifies every `repairs/*.json` file (other than `registry.json`) appears exactly once in `repairs/registry.json` with a matching `spec_name`.
+- **Template Parity**: `tests/test_repair_validation.py` validates `docs/templates/correction-template.json` and the test-only demo spec through `repair_schema.validate_spec` so documentation templates cannot drift from the schema.
 
 ## 8. Verification (Rule 3 Package Invariance)
 
