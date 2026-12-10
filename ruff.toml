@@ -1,0 +1,11 @@
+target-version = "py311"
+exclude = [
+  "sources",
+  "audit_artifacts",
+  "tests/fixtures",
+  "out",
+  "packages",
+]
+
+[lint]
+select = ["F", "E9"]

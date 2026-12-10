@@ -1,10 +1,6 @@
 """Exact retained Reader oracle; no generic Psalm-coordinate activation."""
-import csv
-import io
 import json
-from pathlib import Path
 import shutil
-import tempfile
 from unittest.mock import patch
 
 import pytest

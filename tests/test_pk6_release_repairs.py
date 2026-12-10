@@ -1,5 +1,4 @@
 """PK6 complete accepted controls and explicit no-third-current-Reader rule."""
-import copy
 import json
 import pytest
 import pk6_release_repairs as pk6

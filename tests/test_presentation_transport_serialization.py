@@ -2,7 +2,6 @@
 import pytest
 pytestmark = pytest.mark.slow
 import ast
-import csv
 import json
 from pathlib import Path
 import tempfile

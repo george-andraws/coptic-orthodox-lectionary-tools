@@ -13,7 +13,7 @@ import build_lectionary_crosswalk as crosswalk
 import build_design_deliverables as design
 import verify_design_deliverables as validator
 from scripts import compare_external_sources as compare
-from calendar_resolution import resolve_current_date_rows, julian_pascha_gregorian
+from calendar_resolution import resolve_current_date_rows
 from passage_normalization import canonicalize_text_ref, parse_passage
 
 ROOT=Path(__file__).resolve().parents[1]

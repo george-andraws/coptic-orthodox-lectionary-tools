@@ -1362,7 +1362,6 @@ def verify_rows() -> None:
         for row in presentation
         if row.get("source_kind") == "coptic_reader_fixture"
     }
-    fixture_identity_keys = {key[2] for key in fixture_placement_keys}
     fixture_attestation_bad = [
         row for row in attestation
         if (row.get("day_title", ""), row.get("service_hour", ""), row.get("identity_key", "")) in fixture_placement_keys

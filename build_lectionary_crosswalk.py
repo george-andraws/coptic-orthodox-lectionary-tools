@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import csv
 import json
-import os
 import re
 import shutil
 from collections import Counter, defaultdict
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import Iterable, List
 
 from convertdate import coptic
 
@@ -17,7 +16,6 @@ from vault_paths import (
     LECTIONARY_DATA_SUBPATH,
     LECTIONARY_PACKAGE_SUBPATH,
     LECTIONARY_REF_SUBPATH,
-    env_flag,
     env_path,
     resolve_vault_target,
     vault_publish_disabled,

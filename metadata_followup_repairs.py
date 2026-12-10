@@ -13,7 +13,7 @@ import hashlib
 import io
 import json
 import re
-from collections import Counter, defaultdict
+from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -395,7 +395,6 @@ def endpoint_conflicts(rows):
         spans = json.loads(row.get('spans_json') or '[]')
         if len(spans) != 1:
             continue
-        span = spans[0]
         # Compare approved MT coordinates, not source-frame numeric fields.
         match = re.fullmatch(r'(.+?) (\d+):(\d+)(?:-(?:(\d+):)?(\d+))?', row['canonical_mt_ref'])
         if not match:

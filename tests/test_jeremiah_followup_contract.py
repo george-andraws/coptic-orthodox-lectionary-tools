@@ -5,7 +5,6 @@ import csv
 import hashlib
 import json
 from pathlib import Path
-import tempfile
 import pytest
 pytestmark = pytest.mark.slow
 import jeremiah_followup as repair

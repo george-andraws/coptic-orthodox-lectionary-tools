@@ -1,5 +1,4 @@
 """Literal Covenant join oracle with authenticated published 1.3.5 witnesses."""
-import copy
 import hashlib
 import json
 import subprocess

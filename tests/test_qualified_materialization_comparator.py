@@ -1,7 +1,6 @@
 """Current source-derived comparator regressions; never refresh a package oracle."""
 import copy
 import csv
-import json
 from pathlib import Path
 from unittest.mock import patch
 

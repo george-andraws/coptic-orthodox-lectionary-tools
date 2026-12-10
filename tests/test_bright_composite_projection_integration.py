@@ -1,5 +1,4 @@
 """Bounded real Bright raw/CSV/design projections; production ledger stays enforced."""
-import copy
 import csv
 import io
 import json
