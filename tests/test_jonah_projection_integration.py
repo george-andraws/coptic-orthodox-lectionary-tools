@@ -1,4 +1,6 @@
 """Bounded real pipeline; only the whole-corpus ledger has a subset oracle."""
+import pytest
+pytestmark = pytest.mark.slow
 import copy
 import csv
 import datetime as dt

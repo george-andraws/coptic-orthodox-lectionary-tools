@@ -1,6 +1,7 @@
 """Real Mark complete-table guard remains in charge after metadata restoration."""
 import copy
 import pytest
+pytestmark = pytest.mark.slow
 import metadata_followup_repairs as m
 import mark_followup_repairs as mark
 

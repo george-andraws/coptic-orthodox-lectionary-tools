@@ -12,11 +12,32 @@ are resolved through the pinned `requirements-test.txt`; the same environment
 stays on subprocess PATH when Node tests invoke Python builders. No npm install
 is needed. The root manifest is private.
 
+For a fast local iteration tier (under 4 minutes locally: 857 fast Python tests
+and 91 quick Node tests), run:
+
+```bash
+npm run test:fast
+```
+
+The fast tier uses `npm run test:python:fast` (`-m "not slow"`, excluding the 28
+corpus-heavy Python files whose recorded duration in `tests/ci_durations.json`
+is at least 30 s) followed by `npm run test:node:fast` (the 19 quick Node test
+files under ~2 s each, excluding the 5 heavy disposable-build / full-corpus Node
+files: `tests/npm_builder_preservation.test.cjs`,
+`tests/npm_canonical_final_renewal.test.cjs`,
+`tests/npm_canonical_occurrences.test.cjs`,
+`tests/npm_canonical_successor_policy.test.cjs`, and
+`tests/npm_jonah_source_fragment_order.test.cjs`). Neither `npm test` nor
+`.github/workflows/tests.yml` applies any marker filter; CI and `npm test`
+always run everything.
+
 The two inventories can also run independently:
 
 ```bash
 npm run test:python
 npm run test:node
+npm run test:python:fast
+npm run test:node:fast
 ```
 
 `npm test` inside `packages/lectionary-data` runs the full Node inventory,

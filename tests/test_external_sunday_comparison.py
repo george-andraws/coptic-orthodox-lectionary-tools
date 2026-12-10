@@ -1,4 +1,6 @@
 """Sunday cache gate: authenticated witnesses, real serialized consumers, isolated writes."""
+import pytest
+pytestmark = pytest.mark.slow
 import copy
 import csv
 import json

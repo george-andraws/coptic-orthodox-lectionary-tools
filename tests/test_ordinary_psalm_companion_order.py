@@ -1,4 +1,6 @@
 """Ordinary daily Psalms follow retained source ordinals, not reverse-index order."""
+import pytest
+pytestmark = pytest.mark.slow
 import copy
 
 import datetime as dt

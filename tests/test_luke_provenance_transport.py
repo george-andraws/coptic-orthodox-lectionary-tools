@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+pytestmark = pytest.mark.slow
 import composite_followup_repairs as repairs
 import resolver_review_repairs as resolver
 import source_reading_contracts as contracts

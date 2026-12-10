@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+pytestmark = pytest.mark.slow
 from scripts.apply_review_repairs import project
 import final_site_review_repairs as final
 import site_review_repairs as site

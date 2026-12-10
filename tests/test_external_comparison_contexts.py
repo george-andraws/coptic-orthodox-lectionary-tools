@@ -1,5 +1,7 @@
 """Adversarial cached-source preservation tests; fixtures are independent source rows."""
 from __future__ import annotations
+import pytest
+pytestmark = pytest.mark.slow
 
 import copy
 import csv

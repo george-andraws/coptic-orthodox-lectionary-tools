@@ -1,4 +1,6 @@
 """Round-trip authenticated source transport through actual declared CSV fields."""
+import pytest
+pytestmark = pytest.mark.slow
 import ast
 import csv
 import json

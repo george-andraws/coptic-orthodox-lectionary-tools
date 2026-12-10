@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+pytestmark = pytest.mark.slow
 
 import mark_followup_repairs as m
 import revelation_release_repairs as revelation

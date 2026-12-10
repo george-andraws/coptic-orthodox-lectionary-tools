@@ -1,4 +1,6 @@
 """Locked official Coptic Reader context; not an all-Lent enrichment."""
+import pytest
+pytestmark = pytest.mark.slow
 import datetime as dt
 import copy
 import contextlib

@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 
 import pytest
+pytestmark = pytest.mark.slow
 
 import evidence_followup_repairs as evidence
 from scripts import review_release_contract as contract

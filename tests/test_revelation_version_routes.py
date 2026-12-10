@@ -1,5 +1,6 @@
 """Exercise both real release callers: successor must not skip prior guards."""
 import pytest
+pytestmark = pytest.mark.slow
 from scripts import review_release_contract as contract
 from scripts import verify_package_integrity as integrity
 from scripts import compare_external_sources as compare

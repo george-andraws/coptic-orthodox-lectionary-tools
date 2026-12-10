@@ -4,6 +4,7 @@ import json
 from collections import Counter
 from pathlib import Path
 import pytest
+pytestmark = pytest.mark.slow
 import final_site_review_repairs as repair
 
 ROOT=Path(__file__).resolve().parents[1]

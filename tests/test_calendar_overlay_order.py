@@ -1,4 +1,6 @@
 """Source-first prophecy-order regression; no downstream package-derived oracle."""
+import pytest
+pytestmark = pytest.mark.slow
 import copy
 import csv
 import json

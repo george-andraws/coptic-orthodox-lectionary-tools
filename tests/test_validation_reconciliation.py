@@ -4,6 +4,8 @@ Oracle: 1.3.5 retains Good Friday Jonah as inactive; the qualified Reader
 Sunday Day Ninth Hour adds Lam 1:1-4. Seasonal coverage comes from the pinned
 qualified-date oracle, not optional fields in a reverse-identity contract.
 """
+import pytest
+pytestmark = pytest.mark.slow
 import copy
 import json
 from pathlib import Path
