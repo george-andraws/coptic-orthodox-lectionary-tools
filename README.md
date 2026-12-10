@@ -11,7 +11,7 @@ See the [1.3.13 reading changes](docs/releases/lectionary-data-1.3.13.md), [veri
 - [Package API and schema](packages/lectionary-data/README.md)
 - [Current Synaxarium contract and release workflow](docs/SYNAXARIUM_RELEASE.md)
 - [Broader lectionary validation plan](docs/LECTIONARY_VALIDATION_PLAN.md)
-- [Previous canonical-appointment release](docs/LECTIONARY_1_3_3_RELEASE.md)
+- [Previous canonical-appointment release](docs/history/LECTIONARY_1_3_3_RELEASE.md)
 
 The consuming site is `george-andraws/coptic-corpus` (`stgeorge-lessons`). It pins the published version exactly and displays Synaxarium after Praxis using one shared date service. This does not create a saint-to-reading relationship.
 
@@ -49,7 +49,7 @@ The main generated package lives under `out/`:
 - `out/scripts/query_lectionary.py` - query helper copied from tracked `query_lectionary.py`
 - `out/scripts/passage_normalization.py` - copied from tracked `passage_normalization.py`
 
-Pascha and Bright Saturday artifacts are treated as required package inputs. The main builder prefers canonical copies in `out/data/` and falls back to legacy side-output directories (`out2/`, `out_bright/`) when needed.
+Pascha and Bright Saturday artifacts are treated as required canonical package inputs in `out/data/`.
 
 ## Malformed source refs
 

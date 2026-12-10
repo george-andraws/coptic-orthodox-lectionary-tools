@@ -33,7 +33,7 @@ Published and registry-verified. Changes are relative to authenticated published
 - Keep the calendar, CommonJS API, Synaxarium catalog and named coverage gaps unchanged.
 - **Post-publication repository-only correction:** Version-scope Psalm inverse reconstruction so authentic 1.3.8/1.3.9 artifacts retain their historical expectations. Add independently authenticated offline reverse/daily regressions without changing existing fixtures or any published 1.3.10 member. Bind the later source correction separately from the original publication inputs.
 
-See [release scope, verification and provenance](docs/LECTIONARY_1_3_10_RELEASE.md) and the [exact artifact/source receipt](docs/releases/lectionary-data-1.3.10.json). This release was published with truthful dirty-source provenance; no clean-commit reproducibility claim is made.
+See [release scope, verification and provenance](docs/history/LECTIONARY_1_3_10_RELEASE.md) and the [exact artifact/source receipt](docs/releases/lectionary-data-1.3.10.json). This release was published with truthful dirty-source provenance; no clean-commit reproducibility claim is made.
 
 ## 1.3.8
 
@@ -111,4 +111,4 @@ Source-backed corrections to the authenticated published 1.3.6 baseline. This re
 - **C1-C2:** The reported wording is absent from the current named canonical guides, so no edits apply.
 - **C3:** Preserve the already-qualified 2 Timothy Overview line. Seasonal overlap alone is not authenticated evidence for deleting the annual assignment.
 
-See [release scope and limitations](docs/LECTIONARY_1_3_7_RELEASE.md) and [Reader checks](coptic-reader-check-sheet.md). Source evidence, tests and held questions remain separate from release acceptance. Earlier npm artifacts are immutable.
+See [release scope and limitations](docs/history/LECTIONARY_1_3_7_RELEASE.md) and [Reader checks](coptic-reader-check-sheet.md). Source evidence, tests and held questions remain separate from release acceptance. Earlier npm artifacts are immutable.

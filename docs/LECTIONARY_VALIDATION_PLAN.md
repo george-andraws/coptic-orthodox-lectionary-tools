@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-29
 
-Frozen published baseline for the current repair: `@andraws/lectionary-data@1.3.6`; the unreleased `1.3.7` candidate and its separate publication gates are documented in [the current release record](LECTIONARY_1_3_7_RELEASE.md). See [the earlier artifact/source reconciliation](LECTIONARY_1_3_5_RECONCILIATION.md) and [Synaxarium runtime contract and release workflow](SYNAXARIUM_RELEASE.md). Research/design-layer gates below still describe their own artifacts; they do not authorize shipping a Synaxarium reading bridge or private review fields. Reconciliation does not clear recorded baseline failures or authorize a new npm publication.
+Frozen published baseline for the current repair: `@andraws/lectionary-data@1.3.6`; the unreleased `1.3.7` candidate and its separate publication gates are documented in [the current release record](history/LECTIONARY_1_3_7_RELEASE.md). See [the earlier artifact/source reconciliation](history/LECTIONARY_1_3_5_RECONCILIATION.md) and [Synaxarium runtime contract and release workflow](SYNAXARIUM_RELEASE.md). Research/design-layer gates below still describe their own artifacts; they do not authorize shipping a Synaxarium reading bridge or private review fields. Reconciliation does not clear recorded baseline failures or authorize a new npm publication.
 
 ## Purpose
 

@@ -40,10 +40,6 @@ PASCHA_SOURCE_TEXT_CSV = WORK_OUT_DATA / 'pascha_source_text_index.csv'
 PASCHA_SOURCE_TEXT_JSONL = WORK_OUT_DATA / 'pascha_source_text_index.jsonl'
 BRIGHT_CSV = WORK_OUT_DATA / 'bright_saturday_service_order.csv'
 BRIGHT_JSONL = WORK_OUT_DATA / 'bright_saturday_service_order.jsonl'
-PASCHA_FALLBACK_CSV = WORK / 'out2' / 'pascha_day_hour_index.csv'
-PASCHA_FALLBACK_JSONL = WORK / 'out2' / 'pascha_day_hour_index.jsonl'
-BRIGHT_FALLBACK_CSV = WORK / 'out_bright' / 'bright_saturday_service_order.csv'
-BRIGHT_FALLBACK_JSONL = WORK / 'out_bright' / 'bright_saturday_service_order.jsonl'
 OUT.mkdir(parents=True, exist_ok=True)
 WORK_OUT_DATA.mkdir(parents=True, exist_ok=True)
 if not DISABLE_VAULT_PUBLISH:
@@ -536,10 +532,10 @@ def main() -> None:
     date_rows = read_csv(current_date_index if current_date_index.exists() else WORK_OUT_DATA / 'copticchurch_passage_index_2020_2035.csv')
     special_rows = read_csv(WORK_OUT_DATA / 'special_service_passage_index.csv')
     agpeya_rows = read_csv(WORK_OUT_DATA / 'agpeya_passage_index.csv')
-    pascha_source = PASCHA_CSV if PASCHA_CSV.exists() else PASCHA_FALLBACK_CSV
-    pascha_jsonl_source = PASCHA_JSONL if PASCHA_JSONL.exists() else PASCHA_FALLBACK_JSONL
-    # out_bright retains the pre-reconciliation historical table. It is not an
-    # interchangeable current source if the canonical artifacts go missing.
+    pascha_source = PASCHA_CSV
+    pascha_jsonl_source = PASCHA_JSONL
+    if not pascha_source.is_file() or not pascha_jsonl_source.is_file():
+        raise FileNotFoundError('Current Pascha day/hour CSV/JSONL required; rebuild paired exports before crosswalk')
     bright_source = BRIGHT_CSV
     bright_jsonl_source = BRIGHT_JSONL
     if not bright_source.is_file() or not bright_jsonl_source.is_file():

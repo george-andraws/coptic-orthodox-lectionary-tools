@@ -13,7 +13,7 @@ Keep commemorations separate from reading selection. No reading-to-saint link or
 
 ## Documentation sources
 
-Read site `docs/lectionary-and-synaxarium.md` for the current UI/runtime contract and SETUP.md for owner operations. Read package `docs/SYNAXARIUM_RELEASE.md` and the package README for the public schema and release workflow. Treat the old 05-LECTIONARY-DESIGN.md, lectionary_spec.md and 1.2.0 release notes as historical/internal context, not current model routing or catalog schema instructions. Site docs/ is ignored for new files, so intentionally stage new maintained guides explicitly and verify they appear in the commit. Updating a package README in source does not mutate an immutable published npm artifact; do not republish during a docs-only task.
+Read site `docs/lectionary-and-synaxarium.md` for the current UI/runtime contract and SETUP.md for owner operations. Read package `docs/SYNAXARIUM_RELEASE.md` and the package README for the public schema and release workflow. Treat the old docs/history/05-LECTIONARY-DESIGN.md, lectionary_spec.md and 1.2.0 release notes as historical/internal context, not current model routing or catalog schema instructions. Site docs/ is ignored for new files, so intentionally stage new maintained guides explicitly and verify they appear in the commit. Updating a package README in source does not mutate an immutable published npm artifact; do not republish during a docs-only task.
 
 ## Validation
 

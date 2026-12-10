@@ -2,7 +2,7 @@
 
 The artifact checks read the exact npm tarball committed as
 tests/fixtures/lectionary-data-1.3.6.tgz, authenticated against the registry
-integrity frozen in docs/LECTIONARY_1_3_7_RELEASE.md before any member is used.
+integrity frozen in docs/history/LECTIONARY_1_3_7_RELEASE.md before any member is used.
 LECTIONARY_CALENDAR_BASELINE may still point at an independently authenticated
 extracted package instead.
 """
