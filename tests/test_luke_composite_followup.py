@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+pytestmark = pytest.mark.slow
 import composite_followup_repairs as repairs
 import resolver_review_repairs as resolver
 

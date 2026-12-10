@@ -1,6 +1,7 @@
 """Real source-bound composition, including hostile serialized follow-up input."""
 import copy
 import pytest
+pytestmark = pytest.mark.slow
 import metadata_followup_repairs as metadata
 import mark_followup_repairs as mark
 from scripts import apply_review_repairs as builder

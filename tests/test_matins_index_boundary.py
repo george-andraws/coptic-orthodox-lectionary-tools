@@ -1,4 +1,6 @@
 """Actual API boundary regressions; source-only coordinates are not MT authority."""
+import pytest
+pytestmark = pytest.mark.slow
 import copy
 import itertools
 import unittest

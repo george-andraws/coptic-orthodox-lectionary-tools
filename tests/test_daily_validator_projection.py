@@ -1,4 +1,6 @@
 """Daily verifier regression: captured order, exact rows and serialized transport."""
+import pytest
+pytestmark = pytest.mark.slow
 import copy
 import json
 from pathlib import Path

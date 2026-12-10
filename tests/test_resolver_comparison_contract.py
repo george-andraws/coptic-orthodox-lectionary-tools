@@ -4,6 +4,7 @@ import json
 from unittest.mock import patch
 
 import pytest
+pytestmark = pytest.mark.slow
 
 from scripts import compare_external_sources as compare
 from historical_review_fixture import published_1_3_7, historical_policy

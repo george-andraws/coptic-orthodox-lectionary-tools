@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+pytestmark = pytest.mark.slow
 import build_design_deliverables as design
 import covenant_thursday_source_supplements as covenant
 from test_covenant_thursday_projection_integration import raw_csv, TABLE

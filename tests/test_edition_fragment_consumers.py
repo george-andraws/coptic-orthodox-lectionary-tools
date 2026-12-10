@@ -1,4 +1,6 @@
 """Bounded real design consumers; candidates never authorize current activation."""
+import pytest
+pytestmark = pytest.mark.slow
 import copy
 import csv
 import hashlib

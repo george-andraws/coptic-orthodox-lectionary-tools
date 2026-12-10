@@ -3,6 +3,7 @@ import copy
 import json
 from pathlib import Path
 import pytest
+pytestmark = pytest.mark.slow
 from scripts import review_release_contract as contract
 import revelation_release_repairs as repair
 

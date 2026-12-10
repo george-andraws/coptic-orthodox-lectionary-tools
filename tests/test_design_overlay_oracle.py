@@ -1,4 +1,6 @@
 """Independent source-oracle contract and exact daily corruption guards."""
+import pytest
+pytestmark = pytest.mark.slow
 import copy
 import json
 from pathlib import Path

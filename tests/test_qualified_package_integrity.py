@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import pytest
+pytestmark = pytest.mark.slow
 
 from scripts import verify_package_integrity as v
 import bright_saturday_composite_supplements as bright
