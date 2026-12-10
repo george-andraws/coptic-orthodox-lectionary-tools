@@ -74,13 +74,13 @@ function compareMetaJson(beforeBuf, afterBuf, expectedHead) {
   }
 
   if (!/^[0-9a-f]{40}$/.test(String(afterMeta.source_repo_commit || '')) || afterMeta.source_repo_commit !== expectedHead) {
-    errors.push(`meta.json source_repo_commit=${afterMeta.source_repo_commit!r} expected HEAD ${expectedHead}`);
+    errors.push(`meta.json source_repo_commit=${JSON.stringify(afterMeta.source_repo_commit)} expected HEAD ${expectedHead}`);
   }
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(String(afterMeta.generated_at || ''))) {
-    errors.push(`meta.json generated_at is not an ISO-8601 UTC timestamp: ${afterMeta.generated_at!r}`);
+    errors.push(`meta.json generated_at is not an ISO-8601 UTC timestamp: ${JSON.stringify(afterMeta.generated_at)}`);
   }
   if (afterMeta.source_tree_dirty !== false) {
-    errors.push(`meta.json source_tree_dirty=${afterMeta.source_tree_dirty!r}, expected false`);
+    errors.push(`meta.json source_tree_dirty=${JSON.stringify(afterMeta.source_tree_dirty)}, expected false`);
   }
 
   const normalized = {
