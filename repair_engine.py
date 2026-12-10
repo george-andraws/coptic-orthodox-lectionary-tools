@@ -76,17 +76,34 @@ def _resolve_proof_path(spec: dict[str, Any], proof: dict[str, Any] | None) -> s
     raise ValueError('Assertion requires path or path_from_proof')
 
 
-def _substitute_placeholders(value: Any, proof: dict[str, Any] | None, proof_cfg: dict[str, Any] | None) -> Any:
+def _substitute_placeholders(
+    value: Any,
+    proof: dict[str, Any] | None,
+    proof_cfg: dict[str, Any] | None,
+    *,
+    original: dict[str, Any] | None = None,
+    new: dict[str, Any] | None = None,
+) -> Any:
     if isinstance(value, str):
-        if value == '$proof.path' and proof_cfg:
+        if value == '$proof.path' and proof_cfg and 'path' in proof_cfg:
             return proof_cfg['path']
-        if value == '$proof.sha256' and proof_cfg:
+        if value == '$proof.sha256' and proof_cfg and 'sha256' in proof_cfg:
             return proof_cfg['sha256']
+        if value.startswith('$original.') and original is not None:
+            return original[value[len('$original.'):]]
+        if value.startswith('$new.') and new is not None:
+            return new[value[len('$new.'):]]
         return value
     if isinstance(value, list):
-        return [_substitute_placeholders(item, proof, proof_cfg) for item in value]
+        return [
+            _substitute_placeholders(item, proof, proof_cfg, original=original, new=new)
+            for item in value
+        ]
     if isinstance(value, dict):
-        return {k: _substitute_placeholders(v, proof, proof_cfg) for k, v in value.items()}
+        return {
+            k: _substitute_placeholders(v, proof, proof_cfg, original=original, new=new)
+            for k, v in value.items()
+        }
     return value
 
 
@@ -95,6 +112,8 @@ def _apply_row_edit(
     edit: dict[str, Any],
     proof: dict[str, Any] | None,
     proof_cfg: dict[str, Any] | None,
+    *,
+    original: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     op = edit['op']
     result = copy.deepcopy(row)
@@ -105,7 +124,13 @@ def _apply_row_edit(
             if proof is None:
                 raise ValueError('attach_disclosure_note with include_proof requires proof')
             note.update(copy.deepcopy(proof))
-        extra = _substitute_placeholders(edit.get('extra', {}), proof, proof_cfg)
+        extra = _substitute_placeholders(
+            edit.get('extra', {}),
+            proof,
+            proof_cfg,
+            original=original,
+            new=result,
+        )
         note.update(extra)
         disclosures = json.loads(result['source_disclosure'])
         mode = edit.get('mode', 'merge_into_sources')
@@ -262,18 +287,21 @@ class RepairLayer:
         """Authenticate pinned sources, file assertions, and read-only SQLite checks."""
         proof: dict[str, Any] | None = None
         if self.proof_cfg is not None:
-            proof = json.loads(
-                _read_authenticated(
-                    self.proof_cfg['path'],
-                    self.proof_cfg['sha256'],
-                    root=self.root,
-                    prefix=self.prefix,
-                ).decode('utf-8')
-            )
-            pinned_field = self.proof_cfg.get('pinned_files_field')
-            if pinned_field:
-                for rel_path, digest in proof[pinned_field].items():
-                    _read_authenticated(rel_path, digest, root=self.root, prefix=self.prefix)
+            if 'path' in self.proof_cfg:
+                proof = json.loads(
+                    _read_authenticated(
+                        self.proof_cfg['path'],
+                        self.proof_cfg['sha256'],
+                        root=self.root,
+                        prefix=self.prefix,
+                    ).decode('utf-8')
+                )
+                pinned_field = self.proof_cfg.get('pinned_files_field')
+                if pinned_field:
+                    for rel_path, digest in proof[pinned_field].items():
+                        _read_authenticated(rel_path, digest, root=self.root, prefix=self.prefix)
+            elif 'literal' in self.proof_cfg:
+                proof = copy.deepcopy(self.proof_cfg['literal'])
 
         for assertion in self.spec.get('assertions', ()):
             self._check_assertion(assertion, proof)
@@ -290,7 +318,7 @@ class RepairLayer:
             )
             return
 
-        if kind in ('file_contains', 'file_line_equals', 'file_line_contains'):
+        if kind in ('file_contains', 'file_line_equals', 'file_line_contains', 'file_line_startswith'):
             rel = _resolve_proof_path(assertion, proof)
             text = _read_authenticated(rel, root=self.root, prefix=self.prefix).decode('utf-8')
             err = assertion.get('error') or f'{self.prefix} retained source context drift'
@@ -306,6 +334,10 @@ class RepairLayer:
             if kind == 'file_line_equals':
                 actual = line_val.strip() if assertion.get('strip') else line_val
                 if actual != assertion['expected']:
+                    raise ValueError(err)
+                return
+            if kind == 'file_line_startswith':
+                if not line_val.startswith(assertion['prefix']):
                     raise ValueError(err)
                 return
             if assertion['substring'] not in line_val:
@@ -619,6 +651,151 @@ class RepairLayer:
         authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
     ) -> list[dict[str, Any]]:
         return self._daily(rows, date, inverse=True, authenticate_fn=authenticate_fn)
+
+    def _select_variant_rule(self, original: dict[str, Any]) -> dict[str, Any]:
+        for rule in self.spec.get('variant_rules', ()):
+            match = rule.get('match')
+            if match is None or all(original.get(k) == v for k, v in match.items()):
+                return rule
+        raise ValueError(f'{self.prefix} no matching variant rule')
+
+    def _expand_variants(
+        self,
+        original: dict[str, Any],
+        date: str | None,
+        proof: dict[str, Any] | None,
+    ) -> list[dict[str, Any]]:
+        rule = self._select_variant_rule(original)
+        kind = rule['kind']
+        if kind == 'strip_display_ref_suffix':
+            new = copy.deepcopy(original)
+            new['display_ref'] = original['display_ref'].split(rule['split_before'])[0]
+            if new['display_ref'] == original['display_ref']:
+                raise ValueError(rule.get('unchanged_error') or f'{self.prefix} unexpected retained display format')
+            for edit in rule.get('edits', ()):
+                new = _apply_row_edit(new, edit, proof, self.proof_cfg, original=original)
+            return [new]
+
+        if kind == 'endpoint_supersede':
+            new = copy.deepcopy(original)
+            new.update(copy.deepcopy(rule['fields']))
+            if 'source_locator_suffix' in rule:
+                new['source_locator'] = original['source_locator'] + rule['source_locator_suffix']
+            if 'span_updates' in rule:
+                spans = json.loads(original['spans_json'])
+                for span in spans:
+                    span.update(copy.deepcopy(rule['span_updates']))
+                new['spans_json'] = json.dumps(spans, ensure_ascii=False, sort_keys=True)
+            for edit in rule.get('edits', ()):
+                new = _apply_row_edit(new, edit, proof, self.proof_cfg, original=original)
+            if date is not None:
+                return [new]
+            retired = copy.deepcopy(original)
+            retired.update(copy.deepcopy(rule['retired_fields']))
+            new.update(copy.deepcopy(rule.get('reverse_only_fields', {})))
+            return [retired, new]
+
+        raise ValueError(f'{self.prefix} unsupported variant rule kind: {kind}')
+
+    def _related_context(self, row: dict[str, Any], known: dict[str, Any], context_fields: tuple[str, ...]) -> bool:
+        same_context = all(row.get(f, '') == known.get(f, '') for f in context_fields)
+        same_id = row.get('identity_key') == known.get('identity_key')
+        same_locator = row.get('source_locator') == known.get('source_locator')
+        return same_id and (same_context or same_locator) or same_locator and same_context
+
+    def _transform_variant_groups(
+        self,
+        rows: list[dict[str, Any]],
+        date: str | None,
+        *,
+        inverse: bool,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        frozen = self.baseline()
+        proof = (authenticate_fn or self.authenticate)()
+        cfg = self.spec.get('variant_groups', {})
+        reverse_key = cfg.get('reverse_key', 'reverse_rows')
+        daily_key = cfg.get('daily_key', 'daily')
+        context_fields = tuple(cfg['context_fields'])
+        forbidden = tuple(cfg.get('forbidden_disclosure_keys', ()))
+        originals = frozen[reverse_key] if date is None else frozen[daily_key].get(date, [])
+        pairs = [(original, self._expand_variants(original, date, proof)) for original in originals]
+        all_known = list(frozen[reverse_key]) + [r for values in frozen[daily_key].values() for r in values]
+        all_known += [
+            v for original in frozen[reverse_key]
+            if self._select_variant_rule(original)['kind'] == 'endpoint_supersede'
+            for v in self._expand_variants(original, None, proof)
+        ]
+        matches: list[list[tuple[int, dict[str, Any]]]] = [[] for _ in pairs]
+        output: list[dict[str, Any] | None] = []
+        for row in rows:
+            candidates = [
+                i for i, (old, variants) in enumerate(pairs)
+                if any(self._related_context(row, known, context_fields) for known in [old] + variants)
+            ]
+            if len(candidates) > 1:
+                raise ValueError(f'{self.prefix} ambiguous source context')
+            if not candidates:
+                disclosure = row.get('source_disclosure', '')
+                if (
+                    any(self._related_context(row, known, context_fields) for known in all_known)
+                    or any(marker in disclosure for marker in forbidden)
+                ):
+                    raise ValueError(f'{self.prefix} source/context rebound or wrong daily date')
+                output.append(copy.deepcopy(row))
+                continue
+            i = candidates[0]
+            old, variants = pairs[i]
+            matches[i].append((len(output), row))
+            if inverse:
+                output.append(None)
+            else:
+                if row.get('display_ref') != old['display_ref'] or row.get('removed_marker') != old.get('removed_marker'):
+                    restored = self._transform_variant_groups(
+                        rows, date, inverse=True, authenticate_fn=authenticate_fn,
+                    )
+                    return self._transform_variant_groups(
+                        restored, date, inverse=False, authenticate_fn=authenticate_fn,
+                    )
+                _check(row, old, self.lifecycle_fields, self.prefix)
+                output.extend(_rewrite(row, old, v) for v in variants)
+        for (old, variants), group in zip(pairs, matches):
+            expected_count = len(variants) if inverse else 1
+            if len(group) != expected_count:
+                raise ValueError(f'{self.prefix} target membership missing or duplicated')
+            if inverse:
+                for (_, row), expected in zip(group, variants):
+                    _check(row, expected, self.lifecycle_fields, self.prefix)
+                restored = _rewrite(group[0][1], variants[0], old)
+                for (_, row), expected in zip(group[1:], variants[1:]):
+                    for key in row.keys() - expected.keys():
+                        if key in restored and _json(restored[key]) != _json(row[key]):
+                            raise ValueError(f'{self.prefix} conflicting foreign fields')
+                        restored[key] = copy.deepcopy(row[key])
+                output[group[0][0]] = restored
+        return [row for row in output if row is not None]
+
+    def project_rows(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        date: str | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        if self.spec.get('mode') == 'variant_groups':
+            return self._transform_variant_groups(rows, date, inverse=False, authenticate_fn=authenticate_fn)
+        return self.project_reverse(rows, authenticate_fn=authenticate_fn) if date is None else self.project_daily(rows, date, authenticate_fn=authenticate_fn)
+
+    def restore_rows(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        date: str | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        if self.spec.get('mode') == 'variant_groups':
+            return self._transform_variant_groups(rows, date, inverse=True, authenticate_fn=authenticate_fn)
+        return self.restore_reverse(rows, authenticate_fn=authenticate_fn) if date is None else self.restore_daily(rows, date, authenticate_fn=authenticate_fn)
 
 
 def load_spec(relative_path: str, *, root: Path = ROOT) -> dict[str, Any]:
