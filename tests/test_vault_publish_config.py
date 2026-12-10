@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 REF_SUBPATH = Path('Hermes/04-Reference/Coptic Orthodox Lessons/References/Lectionary')
@@ -19,7 +20,6 @@ BUILDERS = (
     'build_lectionary_crosswalk',
     'build_lectionary_reference',
     'build_pascha_source_text_index',
-    'build_special_service_reference',
 )
 
 
@@ -72,11 +72,10 @@ def test_unset_vault_dir_builder_run_skips_external_writes(tmp_path):
 
     script = (
         "import build_agpeya_reference as agpeya, build_lectionary_reference as ref, "
-        "build_pascha_source_text_index as pascha, build_special_service_reference as special; "
+        "build_pascha_source_text_index as pascha; "
         f"from pathlib import Path; out = Path({str(out_dir)!r}); "
         "agpeya.OUT = out / 'data'; agpeya.main(); "
         "pascha.DATA = out / 'data'; pascha.main(); "
-        "special.OUT = out / 'data'; special.main(); "
         "ref.OUT = out; ref.DATA = out / 'data'; "
         "assert ref.publish_verified_package() == 0"
     )
@@ -91,7 +90,6 @@ def test_unset_vault_dir_builder_run_skips_external_writes(tmp_path):
     assert list(home.iterdir()) == []
     assert (out_dir / 'data' / 'agpeya_hour_readings.csv').is_file()
     assert (out_dir / 'data' / 'pascha_source_text_index.csv').is_file()
-    assert (out_dir / 'data' / 'special_service_readings_curated.csv').is_file()
 
 
 def test_set_vault_dir_publishes_to_subpaths_and_respects_disable_flag(tmp_path):
@@ -103,7 +101,6 @@ def test_set_vault_dir_publishes_to_subpaths_and_respects_disable_flag(tmp_path)
     (out_dir / 'scripts').mkdir()
     (out_dir / 'sources').mkdir()
     (out_dir / 'BUILD_SUMMARY.json').write_text('{"ok": true}\n', encoding='utf-8')
-
     shutil.copy2(ROOT / 'out' / 'data' / 'reverse_lookup_crosswalk.csv', out_dir / 'data' / 'reverse_lookup_crosswalk.csv')
 
     def _script(expected_published: str) -> str:
@@ -111,12 +108,10 @@ def test_set_vault_dir_publishes_to_subpaths_and_respects_disable_flag(tmp_path)
             "import build_agpeya_reference as agpeya, "
             "build_bible_chapter_lectionary_index as chap, "
             "build_lectionary_reference as ref, "
-            "build_pascha_source_text_index as pascha, "
-            "build_special_service_reference as special; "
+            "build_pascha_source_text_index as pascha; "
             f"from pathlib import Path; out = Path({str(out_dir)!r}); "
             "agpeya.OUT = out / 'data'; agpeya.main(); "
             "pascha.DATA = out / 'data'; pascha.main(); "
-            "special.OUT = out / 'data'; special.main(); "
             "chap.DATA = out / 'data'; chap.main(); "
             "ref.OUT = out; ref.DATA = out / 'data'; "
             "ref.packaged_source_files = lambda: {}; "
@@ -132,7 +127,6 @@ def test_set_vault_dir_publishes_to_subpaths_and_respects_disable_flag(tmp_path)
         text=True,
     )
     assert (vault / REF_SUBPATH / 'agpeya_hour_readings.csv').is_file()
-    assert (vault / REF_SUBPATH / 'special_service_readings_curated.csv').is_file()
     assert (vault / DATA_SUBPATH / 'pascha_source_text_index.csv').is_file()
     assert (vault / DATA_SUBPATH / 'bible_chapter_lectionary_index.csv').is_file()
     assert (vault / PACKAGE_SUBPATH / 'BUILD_SUMMARY.json').is_file()
@@ -174,3 +168,16 @@ def test_lectionary_vault_data_override_still_works(tmp_path):
     assert (custom_data / 'bible_chapter_lectionary_index.csv').is_file()
     assert (custom_data / 'bible_chapter_lectionary_occurrences.csv').is_file()
     assert list(home.iterdir()) == []
+
+
+def test_run_special_service_build_forwards_disable_flag(monkeypatch):
+    import build_lectionary_reference as ref
+
+    monkeypatch.setattr(ref, 'DISABLE_VAULT_PUBLISH', True)
+    with patch.dict(os.environ, {}, clear=False):
+        os.environ.pop('LECTIONARY_DISABLE_VAULT_PUBLISH', None)
+        with patch.object(ref.subprocess, 'run') as mock_run:
+            ref.run_special_service_build()
+    mock_run.assert_called_once()
+    forwarded_env = mock_run.call_args.kwargs['env']
+    assert forwarded_env['LECTIONARY_DISABLE_VAULT_PUBLISH'] == '1'

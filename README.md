@@ -43,7 +43,7 @@ python3 build_lectionary_reference.py
 PYTHONDONTWRITEBYTECODE=1 python3 verify_lectionary_queries.py
 ```
 
-Vault publishing is opt-in via `LECTIONARY_VAULT_DIR`: when unset, builders skip external vault writes as if `LECTIONARY_DISABLE_VAULT_PUBLISH=1` were set. When `LECTIONARY_VAULT_DIR` is set, builders publish under that directory (`LECTIONARY_VAULT_DATA` overrides the `data/` target for the crosswalk and chapter-index builders, and `LECTIONARY_DISABLE_VAULT_PUBLISH=1` always disables vault publishing).
+Vault publishing is opt-in via `LECTIONARY_VAULT_DIR`: when unset, builders skip external vault writes as if `LECTIONARY_DISABLE_VAULT_PUBLISH=1` were set. When `LECTIONARY_VAULT_DIR` is set, builders publish under that directory (`LECTIONARY_VAULT_DATA` overrides the `data/` target for the crosswalk and chapter-index builders, and `LECTIONARY_DISABLE_VAULT_PUBLISH=1` always disables vault publishing). Note that `build_special_service_reference.py` remains untouched because its SHA-256 is pinned in immutable `sources/` manifests; `build_lectionary_reference.py` automatically passes `LECTIONARY_DISABLE_VAULT_PUBLISH=1` to it when `LECTIONARY_VAULT_DIR` is unset (pass `LECTIONARY_DISABLE_VAULT_PUBLISH=1` explicitly if invoking it standalone).
 
 The main generated package lives under `out/`:
 

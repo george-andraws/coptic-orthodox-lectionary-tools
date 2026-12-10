@@ -736,7 +736,10 @@ def build_current_date_sidecars():
 def run_special_service_build():
     script = WORK / 'build_special_service_reference.py'
     if script.exists():
-        subprocess.run([sys.executable, str(script)], check=True, cwd=str(WORK))
+        env = dict(os.environ)
+        if DISABLE_VAULT_PUBLISH:
+            env['LECTIONARY_DISABLE_VAULT_PUBLISH'] = '1'
+        subprocess.run([sys.executable, str(script)], check=True, cwd=str(WORK), env=env)
 
 
 def run_agpeya_build():
