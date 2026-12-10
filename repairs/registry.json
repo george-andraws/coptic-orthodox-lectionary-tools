@@ -1,0 +1,64 @@
+{
+  "schema": "lectionary-repair-registry-v1",
+  "layers": [
+    {
+      "id": "revelation_release",
+      "spec": "repairs/revelation_release.json",
+      "spec_name": "PK2_PK11",
+      "module": "revelation_release_repairs",
+      "release_version": "1.3.10",
+      "scope": [
+        "reverse",
+        "daily"
+      ],
+      "apply_stage": "release"
+    },
+    {
+      "id": "pk6_release",
+      "spec": "repairs/pk6_release.json",
+      "spec_name": "PK6",
+      "module": "pk6_release_repairs",
+      "release_version": "1.3.10",
+      "scope": [
+        "reverse",
+        "daily"
+      ],
+      "apply_stage": "release"
+    },
+    {
+      "id": "good_friday_order",
+      "spec": "repairs/good_friday_order.json",
+      "spec_name": "Good Friday ordering",
+      "module": "good_friday_order_review",
+      "release_version": "1.3.11",
+      "scope": [
+        "daily"
+      ],
+      "apply_stage": "release_boundary"
+    },
+    {
+      "id": "holy_week_continuation",
+      "spec": "repairs/holy_week_continuation.json",
+      "spec_name": "holy_week_continuation",
+      "module": "holy_week_continuation",
+      "release_version": "1.3.12",
+      "scope": [
+        "reverse",
+        "daily"
+      ],
+      "apply_stage": "release"
+    },
+    {
+      "id": "jeremiah_followup",
+      "spec": "repairs/jeremiah_followup.json",
+      "spec_name": "jeremiah_followup",
+      "module": "jeremiah_followup",
+      "release_version": "1.3.13",
+      "scope": [
+        "reverse",
+        "daily"
+      ],
+      "apply_stage": "jeremiah"
+    }
+  ]
+}

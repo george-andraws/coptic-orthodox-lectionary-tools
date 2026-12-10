@@ -9,6 +9,7 @@ Source pipelines, validation tools and the published `@andraws/lectionary-data` 
 See the [1.3.13 reading changes](docs/releases/lectionary-data-1.3.13.md), [verified registry receipt](docs/releases/lectionary-data-1.3.13.json), and [changelog](CHANGELOG.md). The [1.3.12 release receipt](docs/releases/lectionary-data-1.3.12.json) remains historical evidence.
 
 - [Package API and schema](packages/lectionary-data/README.md)
+- [Declarative repair corrections workflow](docs/REPAIR_CORRECTIONS.md)
 - [Current Synaxarium contract and release workflow](docs/SYNAXARIUM_RELEASE.md)
 - [Broader lectionary validation plan](docs/LECTIONARY_VALIDATION_PLAN.md)
 - [Previous canonical-appointment release](docs/history/LECTIONARY_1_3_3_RELEASE.md)

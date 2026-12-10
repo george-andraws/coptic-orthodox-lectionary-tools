@@ -322,6 +322,8 @@ Reason: Synaxarium is a related text/source-map corpus, not a reading-table data
 
 ## When adding new lectionary data
 
+For release-layer data corrections (retiring rows, attaching source disclosures, adding verified witnesses, or reordering/removing daily rows), author a declarative JSON spec in `repairs/` and register it in `repairs/registry.json` rather than writing new imperative repair modules; see [docs/REPAIR_CORRECTIONS.md](docs/REPAIR_CORRECTIONS.md).
+
 1. Use explicit source-backed rows only.
 2. Preserve raw source references.
 3. Add normalized/canonical refs for lookup.
