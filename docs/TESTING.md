@@ -76,6 +76,7 @@ push to any branch, and on demand from the Actions tab. Pull requests show the
 result for their head commit. A newer push to the same branch cancels the older
 run. Jobs:
 
+- `lint`: runs `uvx ruff@0.11.13 check .` using `ruff.toml` (conservative pyflakes `F` and syntax-error `E9` checks only, excluding immutable evidence directories `sources/`, `audit_artifacts/`, `tests/fixtures/`, generated `out/`, and `packages/`).
 - `python (1/8)` … `python (8/8)`: `scripts/ci_test_shard.py` assigns every
   `tests/test_*.py` file to exactly one shard, so a new test file always runs.
   Each shard runs `pytest -n 2 --dist=loadfile` with Python 3.11 and the pinned

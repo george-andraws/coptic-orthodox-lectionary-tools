@@ -9,7 +9,6 @@ import copy
 import gzip
 import hashlib
 import json
-from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 

@@ -3,7 +3,6 @@
 import argparse
 import hashlib
 import json
-from collections import Counter
 from pathlib import Path
 import sys
 

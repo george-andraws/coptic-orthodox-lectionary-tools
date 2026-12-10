@@ -1,7 +1,6 @@
 """Candidate boundary regressions independent of generated fixtures."""
 import importlib.util
 import io
-import json
 from pathlib import Path
 import tarfile
 import tempfile

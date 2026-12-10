@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import csv
 import json
-import os
 import shutil
 from collections import defaultdict
 from pathlib import Path
@@ -11,7 +10,7 @@ from typing import Dict, Iterable, List, Tuple
 
 from passage_normalization import canonicalize_text_ref, parse_passage
 import no_service_history
-from vault_paths import LECTIONARY_DATA_SUBPATH, env_flag, env_path, resolve_vault_target, vault_publish_disabled, vault_root
+from vault_paths import LECTIONARY_DATA_SUBPATH, env_path, resolve_vault_target, vault_publish_disabled, vault_root
 
 ROOT = Path(__file__).resolve().parent
 

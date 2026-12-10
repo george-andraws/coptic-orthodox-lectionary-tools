@@ -111,7 +111,7 @@ def test_complete_daily_first_projection_inverse_and_literal_order(serialized,da
         assert sixth and ninth and max(sixth)<revelation<min(ninth)
         assert actual[max(sixth)]['service_order']<actual[revelation]['service_order']<actual[min(ninth)]['service_order']
     else:
-        p=repair.supplement_plan();s=repair._supplement_json(repair.supplement_inputs()['selectors'])
+        p=repair.supplement_plan();repair._supplement_json(repair.supplement_inputs()['selectors'])
         group=p['joseph_2027'if date=='2027-08-02'else'amshir7_2028']
         assert [r['identity_key']for r in actual]==[d['tuple'][0]for d in group['complete_expected_order']]
         assert len(before)==(11 if date=='2027-08-02'else 8)

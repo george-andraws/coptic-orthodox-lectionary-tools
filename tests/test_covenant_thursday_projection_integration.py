@@ -1,7 +1,6 @@
 """Bounded real raw/CSV/design pipeline; no production ledger bypass."""
 import copy
 import csv
-import datetime as dt
 import io
 import json
 from pathlib import Path

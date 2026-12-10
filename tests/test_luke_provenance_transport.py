@@ -1,5 +1,4 @@
 """LK6 round trips use complete valid controls and real exported validators."""
-import copy
 import json
 from pathlib import Path
 

@@ -22,7 +22,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import requests
 from bs4 import BeautifulSoup
@@ -36,8 +36,6 @@ from passage_normalization import (
     passage_reading_slot,
     validate_reading_slot,
     repair_source_ref,
-    is_numeric_query,
-    passage_matches,
     source_ref_status,
 )
 from calendar_resolution import resolve_current_date_rows, julian_pascha_gregorian, apply_sunday_cycle_overlays, SUNDAY_CYCLE_CONTEXTS

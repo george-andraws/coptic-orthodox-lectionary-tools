@@ -1,11 +1,7 @@
 """Literal Reader-priority successor expectations, not generated from repair rules."""
-import copy
 import json
 from pathlib import Path
 import pytest
-from scripts.apply_review_repairs import project
-from tests.test_holy_week_continuation import before_release
-import holy_week_continuation as hw
 
 ROOT = Path(__file__).resolve().parents[1]
 THURSDAYS = ('2026-04-09', '2027-04-29', '2028-04-13')

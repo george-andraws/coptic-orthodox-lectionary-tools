@@ -121,7 +121,6 @@ class CalendarOverlayOrder(unittest.TestCase):
         # physical reorderings. It must not silently sort away upstream corruption.
 
     def test_design_validator_rejects_omission_truncation_reorder_and_wrong_context(self):
-        import verify_design_deliverables as validator
         path = ROOT / 'out/design/daily/lectionary-2026.json'
         original_read = Path.read_text
         original = json.loads(path.read_text())

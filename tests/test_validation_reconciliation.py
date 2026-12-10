@@ -11,7 +11,6 @@ import json
 from pathlib import Path
 from design_validation_fixture import design_inputs, validate_design_baseline
 import unittest
-from unittest.mock import patch
 
 import verify_design_deliverables as validator
 

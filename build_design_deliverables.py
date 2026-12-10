@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Iterable
 
-from passage_normalization import canonicalize_text_ref, extract_text_ref_tokens, parse_passage, validate_reading_slot
+from passage_normalization import canonicalize_text_ref, parse_passage, validate_reading_slot
 import source_reading_contracts as source_contracts
 import sunday_consumer_contracts as sunday_contracts
 import psalmody_source_supplements as psalmody
@@ -1060,7 +1060,7 @@ def load_fixture_rows() -> list[dict]:
             order += 1
             raw = reading.get("reading", "")
             cref = normalize_source_ref(raw, "coptic_reader_fixture") if reading.get("reference_status") != "named_non_versed" else raw
-            ident = identity_for(cref, "coptic_reader_fixture")
+            identity_for(cref, "coptic_reader_fixture")
             parsed_cref = parse_passage(cref)
             rows.append({
                 "passage": cref,

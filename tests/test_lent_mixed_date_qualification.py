@@ -12,7 +12,7 @@ import build_lectionary_crosswalk as crosswalk
 import build_lectionary_reference as reference
 import verify_design_deliverables as validator
 from scripts import compare_external_sources as comparator
-from test_lent_reader_precedence import fixture, prophecies, POLICY, ROOT, DATE, TITLE
+from test_lent_reader_precedence import fixture, prophecies, POLICY, ROOT, DATE
 
 LEGACY_DATE = '2025-02-26'
 

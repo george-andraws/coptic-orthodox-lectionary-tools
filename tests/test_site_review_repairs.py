@@ -110,7 +110,6 @@ def test_compound_marker_stripping_and_wrong_date_refused():
 
 
 def test_held_and_historical_coordinates_remain_byte_exact():
-    import site_review_repairs as repair
     rows=[json.loads(line)for line in (PACKAGE/'data/reverse_lectionary_index.jsonl').read_text().splitlines()]
     for row in rows:
         if row.get('current_status')=='pending_psalm_equivalence_unresolved' or row.get('active') is False or row.get('removed_marker'):

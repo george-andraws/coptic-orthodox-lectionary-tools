@@ -4,7 +4,6 @@ import re
 import sqlite3
 import datetime as dt
 from contextlib import closing
-from pathlib import Path
 from typing import Literal
 from passage_normalization import canonicalize_text_ref, normalize_numeric_ref, iter_numeric_ref_segments
 from query_lectionary import current_source_row
