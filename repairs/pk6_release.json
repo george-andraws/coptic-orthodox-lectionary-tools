@@ -1,0 +1,103 @@
+{
+  "schema": "lectionary-repair-spec-v1",
+  "name": "PK6",
+  "error_prefix": "PK6",
+  "fixture": {
+    "path": "sources/revelation-review-1.3.10/published-1.3.9-PK6-targets.json.gz",
+    "sha256": "92dfe0ff360c8a10b7771ec089d76a734b1585f0979202f83a8829354c48857a"
+  },
+  "proof": {
+    "path": "sources/revelation-review-1.3.10/PK6-source-review.json",
+    "sha256": "337e30219dd476a21d7cc98734589efe1cb766acbc896d02866ec432555f35eb",
+    "pinned_files_field": "files"
+  },
+  "assertions": [
+    {
+      "type": "file_contains",
+      "path": "sources/katameros-api/Core/Factories/Feasts/PaschaFriday.cs",
+      "substring": "MakeOldTestament(\"29.2:1-3*@+29.2:10-11\")",
+      "error": "PK6 retained source context drift"
+    },
+    {
+      "type": "file_line_contains",
+      "path_from_proof": ["reader_omission", "source_path"],
+      "line": 13,
+      "substring": "Jeremiah",
+      "error": "PK6 retained source context drift"
+    },
+    {
+      "type": "file_line_contains",
+      "path_from_proof": ["reader_omission", "source_path"],
+      "line": 81,
+      "substring": "Zechariah",
+      "error": "PK6 retained source context drift"
+    },
+    {
+      "type": "file_line_equals",
+      "path_from_proof": ["reader_omission", "source_path"],
+      "line": 118,
+      "strip": true,
+      "expected": "Introduction to the Paschal Praise",
+      "error": "PK6 retained source context drift"
+    },
+    {
+      "type": "sqlite_query",
+      "path": "sources/katameros-api/Core/KatamerosDatabase.db",
+      "query": "select Id,Name from Books where Id in (28,29) order by Id",
+      "expected": [[28, "Hosea"], [29, "Joel"]],
+      "error": "PK6 upstream book identity mismatch"
+    }
+  ],
+  "reverse": {
+    "fixture_key": "reverse_rows",
+    "match_mode": "identity_or_locator",
+    "require_all_targets": true,
+    "forbidden_disclosure_keys": ["historical_reference_review"],
+    "edits": [
+      {
+        "op": "attach_disclosure_note",
+        "target_identity_key": "rid_51b705f0fe56936ed731",
+        "disclosure_key": "historical_reference_review",
+        "mode": "merge_into_sources",
+        "include_proof": true,
+        "extra": {
+          "disposition": "local_transcription_error_inactive_audit_witness",
+          "source_review_path": "$proof.path",
+          "source_review_sha256": "$proof.sha256"
+        }
+      },
+      {
+        "op": "attach_disclosure_note",
+        "target_identity_key": "rid_4bd7efb34bc72cf518de",
+        "disclosure_key": "historical_reference_review",
+        "mode": "merge_into_sources",
+        "include_proof": true,
+        "extra": {
+          "disposition": "historical_printed_joel_not_current_reader_appointment",
+          "source_review_path": "$proof.path",
+          "source_review_sha256": "$proof.sha256"
+        }
+      },
+      {
+        "op": "retire_row",
+        "target_identity_key": "rid_51b705f0fe56936ed731",
+        "active": false,
+        "status": "removed",
+        "current_status": "historical_witness",
+        "removed_marker": "removed_by_PK6_local_transcription_error_review",
+        "removal_effective_version": "1.3.10"
+      }
+    ]
+  },
+  "daily": {
+    "fixture_key": "daily",
+    "forbidden_disclosure_keys": ["historical_reference_review"],
+    "edits": [
+      {
+        "op": "remove_from_daily",
+        "target_identity_key": "rid_51b705f0fe56936ed731",
+        "renumber_reading_order": true
+      }
+    ]
+  }
+}
