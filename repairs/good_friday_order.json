@@ -1,0 +1,38 @@
+{
+  "schema": "lectionary-repair-spec-v1",
+  "name": "Good Friday ordering",
+  "error_prefix": "Good Friday ordering",
+  "mode": "daily_reorder",
+  "fixture": {
+    "path": "tests/fixtures/good-friday-published-1.3.11.json.gz",
+    "sha256": "54f264bdb981bbc7e8fbbaad9c2554b7bdc28c6a62599c9e3a8025ae7e73f4d3"
+  },
+  "assertions": [
+    {
+      "type": "pinned_sha256",
+      "path": "sources/coptic-reader/holy-week-review-qualified-2026-10-29/friday--6th-hour.txt",
+      "sha256": "aae5386449ddad8f45ca625402bd4ed3ee9c885c10c05e161e69f77e02110c57"
+    },
+    {
+      "type": "pinned_sha256",
+      "path": "sources/coptic-reader/pascha-resolution-qualified-2026-10-25/fresh-pascha/friday--12th-hour.txt",
+      "sha256": "9a6bd0b11b67fa6d3cfbe10a99b84a085796b8b3e886ddec4d191ef02dbe2e0e"
+    }
+  ],
+  "daily_reorder": {
+    "daily_key": "daily",
+    "dates": ["2026-04-10", "2027-04-30", "2028-04-14"],
+    "occasion": "Good Friday",
+    "section_field": "service_section",
+    "slot_field": "slot",
+    "slot_value": "Gospel",
+    "ref_field": "canonical_mt_ref",
+    "incomplete_error": "Good Friday predecessor quartet incomplete",
+    "ambiguous_error": "Good Friday predecessor source selection ambiguous",
+    "drift_error": "Good Friday ordering full-day source/context/cell drift",
+    "tables": {
+      "Sixth Hour": ["Matt 27:27-45", "Mark 15:26-33", "Lk 23:26-44", "Jn 19:13-27"],
+      "Twelfth Hour": ["Matt 27:57-61", "Mark 15:42-16:1", "Lk 23:50-56", "Jn 19:38-42"]
+    }
+  }
+}

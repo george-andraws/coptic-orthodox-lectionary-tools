@@ -271,20 +271,21 @@ class RepairLayer:
         self.proof_cfg = spec.get('proof')
         self.lifecycle_fields = tuple(spec.get('lifecycle_fields', DEFAULT_LIFECYCLE_FIELDS))
 
-    def baseline(self) -> dict[str, Any]:
+    def baseline(self, *, root: Path | None = None) -> dict[str, Any]:
         """Read and authenticate the frozen predecessor fixture fresh on every call."""
         raw = _read_authenticated(
             self.fixture_cfg['path'],
             self.fixture_cfg['sha256'],
-            root=self.root,
+            root=self.root if root is None else root,
             prefix=self.prefix,
         )
         if self.fixture_cfg['path'].endswith('.gz'):
             return _decode_json_gz(raw)
         return json.loads(raw.decode('utf-8'))
 
-    def authenticate(self) -> dict[str, Any] | None:
+    def authenticate(self, *, root: Path | None = None) -> dict[str, Any] | None:
         """Authenticate pinned sources, file assertions, and read-only SQLite checks."""
+        effective_root = self.root if root is None else root
         proof: dict[str, Any] | None = None
         if self.proof_cfg is not None:
             if 'path' in self.proof_cfg:
@@ -292,35 +293,42 @@ class RepairLayer:
                     _read_authenticated(
                         self.proof_cfg['path'],
                         self.proof_cfg['sha256'],
-                        root=self.root,
+                        root=effective_root,
                         prefix=self.prefix,
                     ).decode('utf-8')
                 )
                 pinned_field = self.proof_cfg.get('pinned_files_field')
                 if pinned_field:
                     for rel_path, digest in proof[pinned_field].items():
-                        _read_authenticated(rel_path, digest, root=self.root, prefix=self.prefix)
+                        _read_authenticated(rel_path, digest, root=effective_root, prefix=self.prefix)
             elif 'literal' in self.proof_cfg:
                 proof = copy.deepcopy(self.proof_cfg['literal'])
 
         for assertion in self.spec.get('assertions', ()):
-            self._check_assertion(assertion, proof)
+            self._check_assertion(assertion, proof, root=effective_root)
         return proof
 
-    def _check_assertion(self, assertion: dict[str, Any], proof: dict[str, Any] | None) -> None:
+    def _check_assertion(
+        self,
+        assertion: dict[str, Any],
+        proof: dict[str, Any] | None,
+        *,
+        root: Path | None = None,
+    ) -> None:
+        effective_root = self.root if root is None else root
         kind = assertion['type']
         if kind == 'pinned_sha256':
             _read_authenticated(
                 assertion['path'],
                 assertion['sha256'],
-                root=self.root,
+                root=effective_root,
                 prefix=self.prefix,
             )
             return
 
         if kind in ('file_contains', 'file_line_equals', 'file_line_contains', 'file_line_startswith'):
             rel = _resolve_proof_path(assertion, proof)
-            text = _read_authenticated(rel, root=self.root, prefix=self.prefix).decode('utf-8')
+            text = _read_authenticated(rel, root=effective_root, prefix=self.prefix).decode('utf-8')
             err = assertion.get('error') or f'{self.prefix} retained source context drift'
             if kind == 'file_contains':
                 if assertion['substring'] not in text:
@@ -346,8 +354,8 @@ class RepairLayer:
 
         if kind == 'sqlite_query':
             rel = assertion['path']
-            _read_authenticated(rel, root=self.root, prefix=self.prefix)
-            db_path = source_paths.resolve(self.root, rel)
+            _read_authenticated(rel, root=effective_root, prefix=self.prefix)
+            db_path = source_paths.resolve(effective_root, rel)
             err = assertion.get('error') or f'{self.prefix} upstream SQLite assertion failed'
             with sqlite3.connect(db_path.as_uri() + '?mode=ro&immutable=1', uri=True) as conn:
                 rows = [list(r) for r in conn.execute(assertion['query']).fetchall()]
@@ -796,6 +804,72 @@ class RepairLayer:
         if self.spec.get('mode') == 'variant_groups':
             return self._transform_variant_groups(rows, date, inverse=True, authenticate_fn=authenticate_fn)
         return self.restore_reverse(rows, authenticate_fn=authenticate_fn) if date is None else self.restore_daily(rows, date, authenticate_fn=authenticate_fn)
+
+    def apply_daily_reorder(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Apply declared subset reordering and reading_order renumbering to a day's rows."""
+        cfg = self.spec['daily_reorder']
+        section_field = cfg.get('section_field', 'service_section')
+        slot_field = cfg.get('slot_field', 'slot')
+        slot_value = cfg.get('slot_value', 'Gospel')
+        ref_field = cfg.get('ref_field', 'canonical_mt_ref')
+        expected = copy.deepcopy(rows)
+        for section, refs in cfg['tables'].items():
+            positions = [
+                i for i, row in enumerate(rows)
+                if row.get(section_field) == section and row.get(slot_field) == slot_value
+            ]
+            if len(positions) != len(refs):
+                raise ValueError(cfg.get('incomplete_error') or f'{self.prefix} predecessor quartet incomplete')
+            for i, ref in zip(positions, refs):
+                matches = [
+                    r for r in rows
+                    if r.get(section_field) == section and r.get(ref_field) == ref
+                ]
+                if len(matches) != 1:
+                    raise ValueError(cfg.get('ambiguous_error') or f'{self.prefix} predecessor source selection ambiguous')
+                expected[i] = copy.deepcopy(matches[0])
+        for i, row in enumerate(expected, 1):
+            row['reading_order'] = i
+        return expected
+
+    def restore_daily_order(
+        self,
+        rows: list[dict[str, Any]],
+        date: str,
+        *,
+        root: Path | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        cfg = self.spec['daily_reorder']
+        if date not in cfg['dates']:
+            return rows
+        occasion = cfg['occasion']
+        section_field = cfg.get('section_field', 'service_section')
+        slot_field = cfg.get('slot_field', 'slot')
+        slot_value = cfg.get('slot_value', 'Gospel')
+        ref_field = cfg.get('ref_field', 'canonical_mt_ref')
+        has_successor = any(
+            tuple(
+                r.get(ref_field) for r in rows
+                if r.get('occasion') == occasion
+                and r.get(section_field) == section
+                and r.get(slot_field) == slot_value
+            ) == tuple(refs)
+            for section, refs in cfg['tables'].items()
+        )
+        if not has_successor:
+            return rows
+        effective_root = self.root if root is None else root
+        if authenticate_fn is not None:
+            authenticate_fn()
+        else:
+            self.authenticate(root=effective_root)
+        frozen = self.baseline(root=effective_root)
+        before = frozen[cfg.get('daily_key', 'daily')][date]
+        expected = self.apply_daily_reorder(before)
+        if _json(rows) != _json(expected):
+            raise ValueError(cfg.get('drift_error') or f'{self.prefix} full-day source/context/cell drift')
+        return copy.deepcopy(before)
 
 
 def load_spec(relative_path: str, *, root: Path = ROOT) -> dict[str, Any]:
