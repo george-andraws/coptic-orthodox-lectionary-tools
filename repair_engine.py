@@ -12,6 +12,7 @@ import gzip
 import hashlib
 import importlib
 import json
+import re
 import sqlite3
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
@@ -31,7 +32,7 @@ DEFAULT_LIFECYCLE_FIELDS = (
 
 
 def _json(value: Any) -> str:
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
 
 
 def _read_authenticated(
@@ -351,6 +352,165 @@ def _apply_subset_action(
     for k, v in action.get('set_fields', {}).items():
         updated[k] = copy.deepcopy(v)
     return updated
+
+
+_SIMPLE_SPAN_RE = re.compile(r'(\w+) (\d+):(\d+)-(?:([0-9]+):)?([0-9]+)')
+
+
+def _parse_single_span(ref: str, lxx: str, convention: str, validation_basis: str) -> dict[str, Any]:
+    match = _SIMPLE_SPAN_RE.fullmatch(ref)
+    if match is None:
+        raise ValueError(f'Unsupported literal appointment reference: {ref}')
+    book, ch, start, endch, end = match.groups()
+    return {
+        'book': book,
+        'chapter_start': int(ch),
+        'chapter_end': int(endch or ch),
+        'verse_start': int(start),
+        'verse_end': int(end),
+        'source_ref': ref,
+        'source_convention': convention,
+        'canonical_mt_ref': ref,
+        'canonical_lxx_ref': lxx,
+        'confidence': 'source_qualified',
+        'validation_basis': validation_basis,
+    }
+
+
+def _attach_corpus_disclosure(
+    original: dict[str, Any],
+    proof: dict[str, Any],
+    *,
+    marker: str,
+    default_source: dict[str, Any],
+    source: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    row = copy.deepcopy(original)
+    row[marker] = _json(proof)
+    disclosures = json.loads(row['source_disclosure'])
+    if source is None:
+        proof_key = default_source.get('proof_key')
+        source = {k: copy.deepcopy(v) for k, v in default_source.items() if k != 'proof_key'}
+        if proof_key:
+            source[proof_key] = proof
+    disclosures.append(source)
+    row['source_disclosure'] = _json(disclosures)
+    row['source_disclosure_count'] = str(len(disclosures))
+    return row
+
+
+def _build_corpus_proof(proof_base: dict[str, Any], kind: str, **fields: Any) -> dict[str, Any]:
+    proof = copy.deepcopy(proof_base)
+    proof['kind'] = kind
+    proof.update(fields)
+    return proof
+
+
+def _render_corpus_witness(
+    original: dict[str, Any],
+    rule: dict[str, Any],
+    variant: dict[str, Any],
+    proof_base: dict[str, Any],
+    default_source: dict[str, Any],
+    proof_doc: dict[str, Any] | None,
+    *,
+    marker: str,
+) -> dict[str, Any]:
+    ref = rule[variant['ref_field']]
+    if ref is None:
+        raise ValueError('No authorized appointment for this source')
+    row = copy.deepcopy(original)
+    kind = variant['kind']
+    lxx = rule.get(variant.get('lxx_override_field', ''), ref) if variant.get('lxx_override_field') else ref
+    proof = _build_corpus_proof(
+        proof_base,
+        kind,
+        predecessor_identity=original['identity_key'],
+        source_ref=ref,
+        api_literal=rule['api_literal'],
+        reader_printed=rule['reader_ref'],
+        active=variant['active'],
+        **copy.deepcopy(variant.get('extra_proof_fields', {})),
+    )
+    occasion_paths = variant.get('occasion_source_paths', {})
+    src_path = occasion_paths.get(original.get('occasion', ''), variant.get('default_source_path', ''))
+    capture_name = rule.get('capture')
+    archived_sha256 = ''
+    if variant.get('capture_fields') and capture_name is not None:
+        captures = (proof_doc or {}).get('captures', {})
+        archived_sha256 = captures[capture_name]['archived_sha256']
+        proof['capture'] = capture_name
+        proof['archived_sha256'] = archived_sha256
+        proof.update(copy.deepcopy(variant['capture_fields']))
+
+    locator = variant['source_locator_template'].format(
+        path=src_path,
+        line=rule['line'],
+        literal=rule['api_literal'],
+        source_path=proof_base.get('source_path', ''),
+        capture=capture_name or '',
+        archived_sha256=archived_sha256,
+    )
+    identity = 'rid_' + hashlib.sha256(f"{kind}|{original['identity_key']}|{ref}".encode()).hexdigest()[:20]
+    proof_key = default_source.get('proof_key')
+    source = {
+        'source_family': variant['source_family'],
+        'source_kind': variant.get('source_kind', 'pascha_day_hour'),
+        'source_title': variant['source_title'],
+        'source_edition': variant['source_edition'],
+        'source_locator': locator,
+    }
+    if proof_key:
+        source[proof_key] = proof
+    row.update(
+        identity_key=identity,
+        canonical_mt_ref=ref,
+        canonical_lxx_ref=lxx,
+        display_ref=ref,
+        current_status=variant['current_status'],
+        active=variant['active'],
+        removed_marker=variant.get('removed_marker', ''),
+        source_disclosure='[]',
+        source_disclosure_count='0',
+        **{k: v for k, v in source.items() if k != proof_key},
+    )
+    for field, value in variant.get('if_present_fields', {}).items():
+        if field in row:
+            row[field] = copy.deepcopy(value)
+    if variant.get('append_brenton_when_different_lxx') and lxx != ref:
+        row['display_ref'] = f'{ref} (Brenton {lxx})'
+    row['spans_json'] = _json([
+        _parse_single_span(ref, lxx, variant['span_convention'], variant['span_validation_basis'])
+    ])
+    return _attach_corpus_disclosure(
+        row, proof, marker=marker, default_source=default_source, source=source,
+    )
+
+
+def _apply_corpus_annotations(
+    row: dict[str, Any],
+    annotations: list[dict[str, Any]],
+    proof_base: dict[str, Any],
+    default_source: dict[str, Any],
+    *,
+    marker: str,
+) -> dict[str, Any]:
+    for note in annotations:
+        if not _matches_fields(row, note['match']):
+            continue
+        proof = _build_corpus_proof(proof_base, note['kind'], **copy.deepcopy(note['proof_fields']))
+        out = _attach_corpus_disclosure(row, proof, marker=marker, default_source=default_source)
+        for k, v in note.get('set_fields', {}).items():
+            out[k] = copy.deepcopy(v)
+        if 'proof_copy_field' in note:
+            out[note['proof_copy_field']] = _json(proof)
+        if 'span_updates' in note:
+            spans = json.loads(out['spans_json'])
+            for span in spans:
+                span.update(copy.deepcopy(note['span_updates']))
+            out['spans_json'] = _json(spans)
+        return out
+    return copy.deepcopy(row)
 
 
 class RepairLayer:
@@ -1100,6 +1260,197 @@ class RepairLayer:
             raise ValueError(drift_error)
         return copy.deepcopy(after)
 
+    def _corpus_proof_doc(
+        self,
+        *,
+        root: Path,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None,
+    ) -> dict[str, Any] | None:
+        if authenticate_fn is not None:
+            proof = authenticate_fn()
+            if proof is not None or self.proof_cfg is None:
+                return proof
+        else:
+            return self.authenticate(root=root)
+        if 'path' in self.proof_cfg:
+            return json.loads(
+                _read_authenticated(
+                    self.proof_cfg['path'],
+                    self.proof_cfg['sha256'],
+                    root=root,
+                    prefix=self.prefix,
+                ).decode('utf-8')
+            )
+        return None
+
+    def _exact_corpus_before_day(self, date: str, *, root: Path | None = None) -> list[dict[str, Any]] | None:
+        cfg = self.spec['exact_corpus']
+        frozen = self.baseline(root=root)
+        daily_data = frozen[cfg.get('fixture_daily_key', 'daily')]
+        if cfg.get('daily_layout') == 'by_year':
+            return daily_data.get(date[:4], {}).get(date)
+        return daily_data.get(date)
+
+    def _exact_corpus_expected_reverse(self, proof_doc: dict[str, Any] | None, *, root: Path | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        cfg = self.spec['exact_corpus']
+        frozen = self.baseline(root=root)
+        before = frozen[cfg.get('fixture_reverse_key', 'reverse')]
+        marker = self.spec['marker']
+        proof_base = cfg['proof_base']
+        default_source = cfg['default_source']
+        rules = cfg['rules']
+        hold_cfg = cfg['hold_spec']
+        variants = cfg['witness_variants']
+        annotations = cfg.get('annotations', [])
+        after: list[dict[str, Any]] = []
+        for row in before:
+            identity = row['identity_key']
+            if identity in rules:
+                rule = rules[identity]
+                hold_proof = _build_corpus_proof(
+                    proof_base,
+                    hold_cfg['kind'],
+                    original_ref=row['canonical_mt_ref'],
+                    api_literal=rule['api_literal'],
+                    corrected_api_ref=rule['api_ref'],
+                    reader_ref=rule['reader_ref'],
+                    **copy.deepcopy(hold_cfg.get('extra_proof_fields', {})),
+                )
+                held = _attach_corpus_disclosure(
+                    row, hold_proof, marker=marker, default_source=default_source,
+                )
+                held.update(copy.deepcopy(hold_cfg['set_fields']))
+                after.append(held)
+                for variant_name in ('api', 'reader'):
+                    vcfg = variants[variant_name]
+                    if rule.get(vcfg['ref_field']) is not None:
+                        after.append(
+                            _render_corpus_witness(
+                                row, rule, vcfg, proof_base, default_source, proof_doc, marker=marker,
+                            )
+                        )
+            else:
+                after.append(
+                    _apply_corpus_annotations(row, annotations, proof_base, default_source, marker=marker)
+                )
+        return before, after
+
+    def _exact_corpus_expected_daily(self, date: str, proof_doc: dict[str, Any] | None, *, root: Path | None = None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        cfg = self.spec['exact_corpus']
+        before = self._exact_corpus_before_day(date, root=root)
+        assert before is not None
+        marker = self.spec['marker']
+        proof_base = cfg['proof_base']
+        default_source = cfg['default_source']
+        rules = cfg['rules']
+        reader_cfg = variants = cfg['witness_variants']['reader']
+        del variants
+        annotations = cfg.get('annotations', [])
+        after: list[dict[str, Any]] = []
+        for row in before:
+            identity = row['identity_key']
+            if identity in rules:
+                rule = rules[identity]
+                if rule.get(reader_cfg['ref_field']) is not None:
+                    after.append(
+                        _render_corpus_witness(
+                            row, rule, reader_cfg, proof_base, default_source, proof_doc, marker=marker,
+                        )
+                    )
+            else:
+                after.append(
+                    _apply_corpus_annotations(row, annotations, proof_base, default_source, marker=marker)
+                )
+        for ordinal, row in enumerate(after, 1):
+            row['reading_order'] = ordinal
+        return before, after
+
+    def _recognize_exact_corpus(self, rows: list[dict[str, Any]], *, root: Path | None = None) -> bool:
+        cfg = self.spec['exact_corpus']
+        rules = cfg['rules']
+        variants = cfg['witness_variants']
+        added_ids = {
+            'rid_' + hashlib.sha256(f"{vcfg['kind']}|{ident}|{rule[vcfg['ref_field']]}".encode()).hexdigest()[:20]
+            for ident, rule in rules.items()
+            for vcfg in variants.values()
+            if rule.get(vcfg['ref_field']) is not None
+        }
+        recognize = cfg.get('recognize_any', ())
+        targets = cfg.get('original_context_targets', [])
+        target_ids = set(rules) | {t['identity_key'] for t in targets}
+        candidate_rows = [r for r in rows if r.get('identity_key') in target_ids]
+        contexts: set[tuple[str, str, str]] = set()
+        if candidate_rows:
+            filter_by_id = {t['identity_key']: t.get('predecessor_match', {}) for t in targets}
+            for r in self.baseline(root=root)[cfg.get('fixture_reverse_key', 'reverse')]:
+                rid = r['identity_key']
+                if rid in rules or (rid in filter_by_id and _matches_fields(r, filter_by_id[rid])):
+                    contexts.add((rid, r.get('occasion', ''), r.get('service_hour', '')))
+        for row in rows:
+            ident = row.get('identity_key', '')
+            if ident in added_ids or _matches_any_clause(row, recognize):
+                return True
+            if (ident, row.get('occasion', ''), row.get('service_hour', '')) in contexts:
+                return True
+        return False
+
+    def _reverse_exact_corpus(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        inverse: bool,
+        root: Path | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        effective_root = self.root if root is None else root
+        proof_doc = self._corpus_proof_doc(root=effective_root, authenticate_fn=authenticate_fn)
+        before, after = self._exact_corpus_expected_reverse(proof_doc, root=effective_root)
+        drift_error = self.spec['exact_corpus'].get('drift_error') or f'{self.prefix} complete reverse drift'
+        if inverse:
+            if _json(rows) != _json(after):
+                raise ValueError(drift_error)
+            return copy.deepcopy(before)
+        if _json(rows) != _json(before) and _json(rows) != _json(after):
+            raise ValueError(drift_error)
+        return copy.deepcopy(after)
+
+    def _daily_exact_corpus(
+        self,
+        rows: list[dict[str, Any]],
+        date: str,
+        *,
+        inverse: bool,
+        root: Path | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        effective_root = self.root if root is None else root
+        cfg = self.spec['exact_corpus']
+        before = self._exact_corpus_before_day(date, root=effective_root)
+        if before is None:
+            if self._recognize_exact_corpus(rows, root=effective_root):
+                raise ValueError(cfg.get('wrong_date_error') or f'{self.prefix} wrong daily date')
+            return rows
+        proof_doc = self._corpus_proof_doc(root=effective_root, authenticate_fn=authenticate_fn)
+        before, after = self._exact_corpus_expected_daily(date, proof_doc, root=effective_root)
+        drift_error = cfg.get('drift_error') or f'{self.prefix} complete daily drift'
+        if inverse:
+            if _json(rows) != _json(after):
+                raise ValueError(drift_error)
+            return copy.deepcopy(before)
+        if _json(rows) != _json(before) and _json(rows) != _json(after):
+            raise ValueError(drift_error)
+        return copy.deepcopy(after)
+
+    def _verify_exact_corpus_membership(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        root: Path | None = None,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> dict[str, Any]:
+        self._reverse_exact_corpus(rows, inverse=True, root=root, authenticate_fn=authenticate_fn)
+        return copy.deepcopy(self.spec['exact_corpus']['membership'])
+
     def verify_membership(
         self,
         rows: list[dict[str, Any]],
@@ -1107,8 +1458,13 @@ class RepairLayer:
         root: Path | None = None,
         authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
     ) -> dict[str, Any]:
-        if self.spec.get('mode') == 'exact_subset':
+        mode = self.spec.get('mode')
+        if mode == 'exact_subset':
             return self._verify_exact_subset_membership(
+                rows, root=root, authenticate_fn=authenticate_fn,
+            )
+        if mode == 'exact_corpus':
+            return self._verify_exact_corpus_membership(
                 rows, root=root, authenticate_fn=authenticate_fn,
             )
         raise ValueError(f'{self.prefix} does not declare membership verification')
@@ -1128,6 +1484,10 @@ class RepairLayer:
             if date is None:
                 return self._project_exact_subset_reverse(rows, root=root, authenticate_fn=authenticate_fn)
             return self._daily_exact_subset(rows, date, inverse=False, root=root, authenticate_fn=authenticate_fn)
+        if mode == 'exact_corpus':
+            if date is None:
+                return self._reverse_exact_corpus(rows, inverse=False, root=root, authenticate_fn=authenticate_fn)
+            return self._daily_exact_corpus(rows, date, inverse=False, root=root, authenticate_fn=authenticate_fn)
         return self.project_reverse(rows, authenticate_fn=authenticate_fn) if date is None else self.project_daily(rows, date, authenticate_fn=authenticate_fn)
 
     def restore_rows(
@@ -1145,6 +1505,10 @@ class RepairLayer:
             if date is None:
                 return self._restore_exact_subset_reverse(rows, root=root, authenticate_fn=authenticate_fn)
             return self._daily_exact_subset(rows, date, inverse=True, root=root, authenticate_fn=authenticate_fn)
+        if mode == 'exact_corpus':
+            if date is None:
+                return self._reverse_exact_corpus(rows, inverse=True, root=root, authenticate_fn=authenticate_fn)
+            return self._daily_exact_corpus(rows, date, inverse=True, root=root, authenticate_fn=authenticate_fn)
         return self.restore_reverse(rows, authenticate_fn=authenticate_fn) if date is None else self.restore_daily(rows, date, authenticate_fn=authenticate_fn)
 
     def apply_daily_reorder(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
