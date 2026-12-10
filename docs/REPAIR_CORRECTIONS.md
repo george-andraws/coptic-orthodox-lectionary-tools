@@ -179,3 +179,32 @@ After any change to repair specs, `repair_engine.py`, `repair_schema.py`, or bui
    ```
    `scripts/verify_package_reproducible.mjs` rebuilds `@andraws/lectionary-data` inside `uv` with `LECTIONARY_DISABLE_VAULT_PUBLISH=1` and `PYTHONHASHSEED=0`, verifies every file under `packages/lectionary-data` is byte-identical except `meta.json`'s `source_repo_commit` and `generated_at`, prints a summary (or byte/line diff details on mismatch), and always restores `packages/lectionary-data`.
 3. Run `LECTIONARY_DISABLE_VAULT_PUBLISH=1 npm test` before pushing.
+
+## 9. From a Completed Checklist to a Correction Spec
+
+Use `npm run report:upcoming -- --days 60` (or `docs/review-queue/review_queue.csv`) to check unconfirmed appointments side by side with the Coptic Reader app. Once the owner completes a checklist, turn those verified items into a declarative correction spec as follows (never modify existing hash-pinned files under `sources/` or `tests/fixtures/`):
+
+1. **Capture the evidence**: For every checked reading or service, capture:
+   - a screenshot of the Coptic Reader view (recording app version, navigation path, and date/service heading), and
+   - a verbatim UTF-8 text transcript (`.txt`) of the Coptic Reader headings and passage text, plus a structured JSON receipt summarizing each checked reading, its line numbers, and printed reference.
+2. **Store under `sources/`**: Place new captures in a new release-scoped directory such as `sources/coptic-reader/<review-slug>-YYYY-MM-DD/` (with raw `.txt` and screenshot files alongside a `source-manifest.json` or `source-facts.json` receipt). Keep full private captures outside the npm tarball if rights-restricted, and commit only the allowed factual receipt + verified reference metadata.
+3. **Fingerprint every file**: Compute SHA-256 digests and byte counts for each captured file and receipt:
+   ```bash
+   shasum -a 256 sources/coptic-reader/<review-slug>-YYYY-MM-DD/*
+   ```
+   Record those exact 64-char lowercase hex digests in `proof.sha256` and `assertions` (`pinned_sha256`, `file_contains`, `file_line_equals`) inside the new `repairs/<correction>.json` spec, and pin the predecessor release snapshot under `fixture` (`tests/fixtures/<predecessor>.json.gz`).
+4. **Map checklist answers to `repair_engine.py` building blocks (`row_edits`)**:
+   - **If ticked `[x] matches`**: Use `set_fields` to promote `current_status` to `"current_confirmed_coptic_reader"` and `attach_disclosure_note` (`mode: "merge_into_sources"`, `include_proof: true`) referencing `$proof.path` and `$proof.sha256`.
+   - **If ticked `[x] differs: correct reading is ___`**: Use `attach_disclosure_note` + `retire_row` (`active: false`, `status: "removed"`, `current_status: "historical_witness"`, explicit `removed_marker` and `removal_effective_version`) on the superseded row, `add_row` (`from_identity_key`, `position: {"after_identity_key": ...}`, distinct `source_locator`, `current_status: "current_confirmed_coptic_reader"`) for the Reader-confirmed reading, and update `daily.edits` (`remove_from_daily` + `add_row` / `set_fields` with `"renumber_reading_order": true`).
+   - **If ticked `[x] not in Reader`**: Use `attach_disclosure_note` + `retire_row` (retaining the inactive witness in reverse history) and `remove_from_daily` (with `"renumber_reading_order": true`).
+
+### Worked Example from an Existing Reader Confirmation (`1.3.13` Jeremiah Follow-up)
+
+In release `1.3.13` (`repairs/jeremiah_followup.json`), retained Coptic Reader captures resolved three Holy Week appointments against working API and Ottawa witnesses without changing older source files:
+
+- **Captured evidence & fingerprints**:
+  - `sources/coptic-reader/holy-week-review-qualified-2026-10-29/thursday--thursday-day--6th-hour.txt` (`39,810` bytes, `sha256`: `4318fbbce5db75e4033b7f56f9487be2b4d9ffa051dfea33d78051984add367e`, documenting Covenant Thursday Sixth Hour `Jeremiah 7:1-15` at line 12 and `Sirach 12:13-13:1` at line 106)
+  - `sources/coptic-reader/holy-week-review-qualified-2026-10-29/friday--11th-hour.txt` (`77,790` bytes, `sha256`: `32e1cab53d275e25ff1b574c5bdaa624a95fecc935f19c38ef69f64835816d1b`, documenting Great Friday Eleventh Hour `Exodus 12:1-14` at line 12)
+  - `sources/jeremiah-followup-1.3.13/source-facts.json` (`sha256`: `de85c7763eb0f0b221c30f8423152eb8ac210fa48a98d07e047ed43b6614d465`, pinned as `proof` and via `pinned_sha256` assertions)
+- **Predecessor fixture**: `tests/fixtures/jeremiah-published-1.3.12.json.gz` (`sha256`: `51459e51f14f3a6593acd3c43e45ce0db6d35e0fd61b73afaeadfa334a6e16a6`).
+- **Outcome**: Reader appointments (`Jer 7:1-15`, `Sir 12:13-13:1`, `Exod 12:1-14`, `Jer 9:7-11`) were promoted as `current_confirmed_coptic_reader`, unsupported companion `Lev 23:5-12` was kept inactive (not in Reader daily output), and differing API/Ottawa witnesses were retained as labeled inactive witnesses — all enforced deterministically and reversibly by `repair_engine.py`. For typical single-appointment checklist updates going forward, author a `mode: "row_edits"` spec starting from [docs/templates/correction-template.json](templates/correction-template.json).
