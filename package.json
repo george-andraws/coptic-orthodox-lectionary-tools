@@ -11,7 +11,8 @@
     "verify:package": "uv run --python 3.11 --with-requirements requirements-test.txt node scripts/verify_package_reproducible.mjs",
     "release:receipt": "uv run --python 3.11 --with-requirements requirements-test.txt python scripts/generate_release_receipt.py",
     "release:check": "uv run --python 3.11 --with-requirements requirements-test.txt python scripts/check_release_preflight.py",
-    "release:verify-published": "uv run --python 3.11 --with-requirements requirements-test.txt python scripts/verify_published_release.py"
+    "release:verify-published": "uv run --python 3.11 --with-requirements requirements-test.txt python scripts/verify_published_release.py",
+    "report:review-queue": "uv run --python 3.11 --with-requirements requirements-test.txt python scripts/build_review_queue.py"
   },
   "engines": {
     "node": ">=22"
