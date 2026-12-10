@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Iterable, List
 
 from passage_normalization import canonicalize_text_ref, extract_text_ref_tokens
+from vault_paths import LECTIONARY_DATA_SUBPATH, resolve_vault_target, vault_publish_disabled, vault_root
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / 'out' / 'data'
@@ -24,15 +25,9 @@ SOURCES = ROOT / 'sources' / 'pdfs'
 SOURCE_FILE = SOURCES / 'St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt'
 # Provenance label cited by generated rows; the bytes live once under sources/pdfs.
 SOURCE_FILE_LABEL = 'out/sources/St_Mary_Ottawa_Katameros_Holy_Pascha_EN.txt'
-VAULT = Path.home() / 'Library/CloudStorage/GoogleDrive-georgeandraws@gmail.com/My Drive/HermesAI/obsidian-vault'
-VAULT_DATA = VAULT / 'Hermes/04-Reference/Coptic Orthodox Lessons/References/Lectionary/Coptic Orthodox Lectionary Reference/data'
-
-
-def env_flag(name: str) -> bool:
-    return os.environ.get(name, '').strip().lower() in {'1', 'true', 'yes', 'on'}
-
-
-DISABLE_VAULT_PUBLISH = env_flag('LECTIONARY_DISABLE_VAULT_PUBLISH')
+VAULT = vault_root()
+VAULT_DATA = resolve_vault_target(LECTIONARY_DATA_SUBPATH)
+DISABLE_VAULT_PUBLISH = vault_publish_disabled(VAULT_DATA)
 
 BOOK_PATTERN = (
     r'(Genesis|Gen|Exodus|Exod|Leviticus|Lev|Numbers|Num|Deuteronomy|Deut|Joshua|Josh|Judges|Judg|Ruth|'
@@ -216,7 +211,8 @@ def main() -> None:
     jsonl_path = DATA / 'pascha_source_text_index.jsonl'
     write_csv(csv_path, rows, FIELDS)
     write_jsonl(jsonl_path, rows)
-    if not DISABLE_VAULT_PUBLISH and VAULT_DATA.exists():
+    if not DISABLE_VAULT_PUBLISH and VAULT_DATA is not None:
+        VAULT_DATA.mkdir(parents=True, exist_ok=True)
         shutil.copy2(csv_path, VAULT_DATA / csv_path.name)
         shutil.copy2(jsonl_path, VAULT_DATA / jsonl_path.name)
     print(json.dumps({

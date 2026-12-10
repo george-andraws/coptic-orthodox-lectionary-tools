@@ -13,24 +13,24 @@ from typing import Iterable, List, Optional
 from convertdate import coptic
 
 from passage_normalization import BOOK_ABBREV, canonicalize_text_ref, extract_text_ref_tokens, parse_passage, passage_reading_slot
+from vault_paths import (
+    LECTIONARY_DATA_SUBPATH,
+    LECTIONARY_PACKAGE_SUBPATH,
+    LECTIONARY_REF_SUBPATH,
+    env_flag,
+    env_path,
+    resolve_vault_target,
+    vault_publish_disabled,
+    vault_root,
+)
 
 WORK = Path(__file__).resolve().parent
 
-
-def env_path(name: str, default: Path) -> Path:
-    value = os.environ.get(name)
-    return Path(value).expanduser() if value else default
-
-
-def env_flag(name: str) -> bool:
-    return os.environ.get(name, '').strip().lower() in {'1', 'true', 'yes', 'on'}
-
-
-VAULT = Path.home() / 'Library/CloudStorage/GoogleDrive-georgeandraws@gmail.com/My Drive/HermesAI/obsidian-vault'
-REF = VAULT / 'Hermes/04-Reference/Coptic Orthodox Lessons/References/Lectionary'
-LOCAL = REF / 'Coptic Orthodox Lectionary Reference'
-DISABLE_VAULT_PUBLISH = env_flag('LECTIONARY_DISABLE_VAULT_PUBLISH')
-VAULT_DATA = env_path('LECTIONARY_VAULT_DATA', LOCAL / 'data')
+VAULT = vault_root()
+REF = VAULT / LECTIONARY_REF_SUBPATH if VAULT is not None else None
+LOCAL = VAULT / LECTIONARY_PACKAGE_SUBPATH if VAULT is not None else None
+VAULT_DATA = resolve_vault_target(LECTIONARY_DATA_SUBPATH, override_env='LECTIONARY_VAULT_DATA')
+DISABLE_VAULT_PUBLISH = vault_publish_disabled(VAULT_DATA)
 WORK_OUT_DATA = env_path('LECTIONARY_WORK_OUT_DATA', WORK / 'out' / 'data')
 # Primary outputs go straight to out/data; the former out4/ copy was a byte-for-byte duplicate.
 OUT = env_path('LECTIONARY_CROSSWALK_OUT', WORK_OUT_DATA)
@@ -42,8 +42,6 @@ BRIGHT_CSV = WORK_OUT_DATA / 'bright_saturday_service_order.csv'
 BRIGHT_JSONL = WORK_OUT_DATA / 'bright_saturday_service_order.jsonl'
 OUT.mkdir(parents=True, exist_ok=True)
 WORK_OUT_DATA.mkdir(parents=True, exist_ok=True)
-if not DISABLE_VAULT_PUBLISH:
-    VAULT_DATA.mkdir(parents=True, exist_ok=True)
 
 BOOK_NAME_BY_ABBREV = {}
 for name, abbrev in BOOK_ABBREV.items():
@@ -838,6 +836,8 @@ def main() -> None:
         'quarantined_misextraction_samples': pascha_source_text_quarantined_samples,
         'kept_unique_samples': pascha_source_text_kept_samples,
     }
+    if not DISABLE_VAULT_PUBLISH and VAULT_DATA is not None:
+        VAULT_DATA.mkdir(parents=True, exist_ok=True)
     for src in [
         pascha_source,
         pascha_jsonl_source,
@@ -851,7 +851,7 @@ def main() -> None:
     ]:
         if src.exists():
             target_dirs = [WORK_OUT_DATA]
-            if not DISABLE_VAULT_PUBLISH:
+            if not DISABLE_VAULT_PUBLISH and VAULT_DATA is not None:
                 target_dirs.append(VAULT_DATA)
             for target_dir in target_dirs:
                 dst = target_dir / src.name
@@ -860,7 +860,7 @@ def main() -> None:
                 shutil.copy2(src, dst)
 
     published_to = [str(WORK_OUT_DATA)]
-    if not DISABLE_VAULT_PUBLISH:
+    if not DISABLE_VAULT_PUBLISH and VAULT_DATA is not None:
         published_to.append(str(VAULT_DATA))
 
     print(json.dumps({

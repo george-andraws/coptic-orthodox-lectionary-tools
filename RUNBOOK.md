@@ -15,7 +15,7 @@ Main generated package:
 - `out/data/` - generated CSV/JSONL data files
 - `out/scripts/query_lectionary.py` - generated query helper copied from tracked `query_lectionary.py`
 - `out/scripts/passage_normalization.py` - generated copy of tracked `passage_normalization.py`
-- Obsidian-published copies under George's lectionary reference folder
+- Obsidian-published copies when `LECTIONARY_VAULT_DIR` is configured (see below)
 
 Primary data families:
 
@@ -45,7 +45,7 @@ LECTIONARY_DISABLE_VAULT_PUBLISH=1 python3 build_design_deliverables.py --data-o
 node scripts/build_npm_package.mjs
 ```
 
-The source builder still writes generated/cache artifacts; disabling vault publication is not a read-only switch. The design `--data-only` mode retains historical prose and the date-specific Today snapshot while regenerating current data. The npm builder preserves current calendar/catalog APIs, exports, schema, Synaxarium, README and license; verify its supported-version guard before changing a release version.
+The source builder still writes generated/cache artifacts; disabling vault publication is not a read-only switch. Vault publishing is controlled by `LECTIONARY_VAULT_DIR`: when unset (or when `LECTIONARY_DISABLE_VAULT_PUBLISH=1` is set), builders skip vault writes without creating directories outside the repository. When `LECTIONARY_VAULT_DIR` is set, builders append the standard reference sub-paths under that root (`LECTIONARY_VAULT_DATA` can override the `data/` copy destination for `build_lectionary_crosswalk.py` and `build_bible_chapter_lectionary_index.py`). The design `--data-only` mode retains historical prose and the date-specific Today snapshot while regenerating current data. The npm builder preserves current calendar/catalog APIs, exports, schema, Synaxarium, README and license; verify its supported-version guard before changing a release version.
 
 `compare_external_sources.py` defaults to the reconciled current sidecar. Its `--legacy-snapshot` option is an explicit historical diagnostic, not the release parity oracle. The strict preservation gate qualifies full date/occasion/service/hour/slot/reference/order/family contexts, retains multiplicity, and authenticates exact Vespers no-service evidence before disposition. It discloses structural rows outside cached-source scope. A pass proves preservation within that scope, **not primary-source reading completeness**; independent rendered Coptic Reader/direct-service oracles must cover the excluded structural lane.
 

@@ -11,23 +11,14 @@ from typing import Dict, Iterable, List, Tuple
 
 from passage_normalization import canonicalize_text_ref, parse_passage
 import no_service_history
+from vault_paths import LECTIONARY_DATA_SUBPATH, env_flag, env_path, resolve_vault_target, vault_publish_disabled, vault_root
 
 ROOT = Path(__file__).resolve().parent
 
-
-def env_path(name: str, default: Path) -> Path:
-    value = os.environ.get(name)
-    return Path(value).expanduser() if value else default
-
-
-def env_flag(name: str) -> bool:
-    return os.environ.get(name, '').strip().lower() in {'1', 'true', 'yes', 'on'}
-
-
 DATA = env_path('LECTIONARY_DATA_DIR', env_path('LECTIONARY_WORK_OUT_DATA', ROOT / 'out' / 'data'))
-VAULT = Path.home() / 'Library/CloudStorage/GoogleDrive-georgeandraws@gmail.com/My Drive/HermesAI/obsidian-vault'
-VAULT_DATA = env_path('LECTIONARY_VAULT_DATA', VAULT / 'Hermes/04-Reference/Coptic Orthodox Lessons/References/Lectionary/Coptic Orthodox Lectionary Reference/data')
-DISABLE_VAULT_PUBLISH = env_flag('LECTIONARY_DISABLE_VAULT_PUBLISH')
+VAULT = vault_root()
+VAULT_DATA = resolve_vault_target(LECTIONARY_DATA_SUBPATH, override_env='LECTIONARY_VAULT_DATA')
+DISABLE_VAULT_PUBLISH = vault_publish_disabled(VAULT_DATA)
 
 # Chapter counts for the books supported by passage_normalization.py.
 # This follows the books exposed by the local parser, including independently
@@ -347,7 +338,8 @@ def main() -> None:
     write_jsonl(detail_jsonl, detail_rows)
 
     published_to = []
-    if not DISABLE_VAULT_PUBLISH and VAULT_DATA.exists():
+    if not DISABLE_VAULT_PUBLISH and VAULT_DATA is not None:
+        VAULT_DATA.mkdir(parents=True, exist_ok=True)
         for src in [agg_csv, detail_csv, agg_jsonl, detail_jsonl]:
             shutil.copy2(src, VAULT_DATA / src.name)
         published_to.append(str(VAULT_DATA))
