@@ -11,12 +11,17 @@ from typing import List, Dict
 
 from passage_normalization import canonicalize_text_ref, extract_text_ref_tokens, parse_passage
 from reading_context_overlays import is_current_source_row
-from vault_paths import LECTIONARY_REF_SUBPATH, resolve_vault_target, vault_publish_disabled
 
 ROOT = Path(__file__).resolve().parent
 OUT = Path(os.environ.get('LECTIONARY_SPECIAL_OUTPUT_DIR', str(ROOT / 'out' / 'data')))
-VAULT = resolve_vault_target(LECTIONARY_REF_SUBPATH)
-DISABLE_VAULT_PUBLISH = vault_publish_disabled(VAULT)
+VAULT = Path.home() / 'Library/CloudStorage/GoogleDrive-georgeandraws@gmail.com/My Drive/HermesAI/obsidian-vault/Hermes/04-Reference/Coptic Orthodox Lessons/References/Lectionary'
+
+
+def env_flag(name: str) -> bool:
+    return os.environ.get(name, '').strip().lower() in {'1', 'true', 'yes', 'on'}
+
+
+DISABLE_VAULT_PUBLISH = env_flag('LECTIONARY_DISABLE_VAULT_PUBLISH')
 
 SOURCE_ST_BISHOY_PAGE = 'https://saintbishoy.ca/service-books/'
 ROWS: List[Dict[str, str]] = [
@@ -2371,7 +2376,7 @@ def validate_projection_rows(rows: list[dict]) -> None:
 
 def ensure_dirs() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    if not DISABLE_VAULT_PUBLISH and VAULT is not None:
+    if not DISABLE_VAULT_PUBLISH:
         VAULT.mkdir(parents=True, exist_ok=True)
 
 
@@ -2480,7 +2485,7 @@ def main() -> None:
     write_jsonl(OUT / 'special_service_readings_curated.jsonl', curated)
     write_csv(OUT / 'special_service_passage_index.csv', pidx)
     write_jsonl(OUT / 'special_service_passage_index.jsonl', pidx)
-    if not DISABLE_VAULT_PUBLISH and VAULT is not None:
+    if not DISABLE_VAULT_PUBLISH:
         write_csv(VAULT / 'special_service_readings_curated.csv', curated)
         write_csv(VAULT / 'special_service_passage_index.csv', pidx)
     print(json.dumps({'curated_rows': len(curated), 'passage_rows': len(pidx)}, indent=2))
