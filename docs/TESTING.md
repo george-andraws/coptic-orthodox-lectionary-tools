@@ -48,6 +48,37 @@ Refresh dependency pins deliberately, and rerun the complete suite afterward:
 uv pip compile --python 3.11 requirements-test.in --output-file requirements-test.txt
 ```
 
+## Continuous integration
+
+`.github/workflows/tests.yml` runs the complete suite, not a subset, on every
+push to any branch, and on demand from the Actions tab. Pull requests show the
+result for their head commit. A newer push to the same branch cancels the older
+run. Jobs:
+
+- `python (1/8)` … `python (8/8)`: `scripts/ci_test_shard.py` assigns every
+  `tests/test_*.py` file to exactly one shard, so a new test file always runs.
+  Each shard runs `pytest -n 2 --dist=loadfile` with Python 3.11 and the pinned
+  `requirements-test.txt` through uv.
+- `node`: `npm run test:node`.
+
+Shards are balanced by the per-file seconds in `tests/ci_durations.json`; a
+file without a recorded duration uses the median. Balance affects speed only,
+never which tests run. When a shard drifts towards the 20-minute job limit,
+refresh the durations from a full local run:
+
+```bash
+uv run --python 3.11 --with-requirements requirements-test.txt \
+  python -m pytest -n 2 --dist=loadfile --junitxml=/tmp/junit.xml
+python3 scripts/ci_test_shard.py --update-from /tmp/junit.xml
+```
+
+To reproduce one CI shard locally:
+
+```bash
+uv run --python 3.11 --with-requirements requirements-test.txt \
+  python -m pytest -n 2 --dist=loadfile $(python3 scripts/ci_test_shard.py --shard 3 --of 8)
+```
+
 ## Coverage and execution review, November 16, 2026
 
 The review found incomplete default Node discovery, two optional-import skips
