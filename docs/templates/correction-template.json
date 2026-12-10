@@ -1,0 +1,102 @@
+{
+  "schema": "lectionary-repair-spec-v1",
+  "name": "EXAMPLE_RELEASE_CORRECTION",
+  "error_prefix": "Example correction",
+  "mode": "row_edits",
+  "fixture": {
+    "path": "sources/revelation-review-1.3.10/published-1.3.9-PK6-targets.json.gz",
+    "sha256": "92dfe0ff360c8a10b7771ec089d76a734b1585f0979202f83a8829354c48857a"
+  },
+  "proof": {
+    "path": "sources/revelation-review-1.3.10/PK6-source-review.json",
+    "sha256": "337e30219dd476a21d7cc98734589efe1cb766acbc896d02866ec432555f35eb",
+    "pinned_files_field": "files"
+  },
+  "assertions": [
+    {
+      "type": "pinned_sha256",
+      "path": "sources/katameros-api/Core/Factories/Feasts/PaschaFriday.cs",
+      "sha256": "8d0b0ebe09ea8b4fbcc4fbb0d395bead0b1468c44d2ffc8876d3800c76dbf164"
+    },
+    {
+      "type": "file_contains",
+      "path": "sources/katameros-api/Core/Factories/Feasts/PaschaFriday.cs",
+      "substring": "MakeOldTestament(\"29.2:1-3*@+29.2:10-11\")",
+      "error": "Example correction retained source context drift"
+    }
+  ],
+  "reverse": {
+    "fixture_key": "reverse_rows",
+    "match_mode": "identity_or_locator",
+    "require_all_targets": true,
+    "forbidden_disclosure_keys": [
+      "example_correction_review"
+    ],
+    "edits": [
+      {
+        "op": "attach_disclosure_note",
+        "target_identity_key": "rid_4bd7efb34bc72cf518de",
+        "disclosure_key": "example_correction_review",
+        "mode": "merge_into_sources",
+        "include_proof": true,
+        "extra": {
+          "disposition": "retained_companion_verified",
+          "proof_path": "$proof.path",
+          "proof_sha256": "$proof.sha256"
+        }
+      },
+      {
+        "op": "retire_row",
+        "target_identity_key": "rid_51b705f0fe56936ed731",
+        "active": false,
+        "status": "removed",
+        "current_status": "historical_witness",
+        "removed_marker": "removed_by_example_correction",
+        "removal_effective_version": "1.99.0"
+      },
+      {
+        "op": "add_row",
+        "from_identity_key": "rid_51b705f0fe56936ed731",
+        "position": {
+          "after_identity_key": "rid_51b705f0fe56936ed731"
+        },
+        "fields": {
+          "identity_key": "rid_example_successor",
+          "source_locator": "sources/katameros-api/Core/Factories/Feasts/PaschaFriday.cs:line 10",
+          "canonical_mt_ref": "Joel 2:1-3",
+          "canonical_lxx_ref": "Joel 2:1-3",
+          "display_ref": "Joel 2:1-3",
+          "current_status": "current_confirmed_coptic_reader",
+          "removed_marker": ""
+        },
+        "post_edits": [
+          {
+            "op": "attach_disclosure_note",
+            "disclosure_key": "example_correction_review",
+            "mode": "merge_into_sources",
+            "include_proof": true,
+            "extra": {
+              "disposition": "source_qualified_successor"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "daily": {
+    "fixture_key": "daily",
+    "forbidden_disclosure_keys": [
+      "example_correction_review"
+    ],
+    "edits": [
+      {
+        "op": "remove_from_daily",
+        "target_identity_key": "rid_51b705f0fe56936ed731",
+        "dates": [
+          "2026-04-10"
+        ],
+        "renumber_reading_order": true
+      }
+    ]
+  }
+}

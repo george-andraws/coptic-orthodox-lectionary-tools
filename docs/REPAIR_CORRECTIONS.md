@@ -8,8 +8,8 @@ Use a declarative `repairs/*.json` spec when a release adjustment consists of:
 - Retiring rows (`active`, `status`, `current_status`, `removed_marker`, `removal_effective_version`).
 - Attaching source disclosure metadata or JSON proof fields.
 - Adding source-derived rows or expanding variant groups against pinned source receipts.
-- Removing rows from daily lists and renumbering `reading_order`.
-- Reordering bounded daily slots or applying exact subset / exact corpus transitions against an authenticated predecessor snapshot.
+- Removing rows from daily lists (optionally scoped to `dates`) and renumbering `reading_order`.
+- Reordering bounded daily slots or applying exact snapshot transitions against an authenticated predecessor snapshot.
 
 Keep logic in Python only when a layer is genuinely computational or couples deeply to shared algorithmic helpers — for example:
 - Calendar K1-K6 metadata and display labels (`calendar_review_repairs.py`).
@@ -19,7 +19,12 @@ Keep logic in Python only when a layer is genuinely computational or couples dee
 
 ## 2. Spec Format Reference (`lectionary-repair-spec-v1`)
 
-Every declarative spec in `repairs/` uses `"schema": "lectionary-repair-spec-v1"`.
+Every declarative spec uses `"schema": "lectionary-repair-spec-v1"`. The engine organizes all specs into four modes:
+
+1. `row_edits` (default when `mode` is omitted or `"row_edits"`): sparse reverse row edits plus daily list edits with derived minimal-diff inverses (`repairs/pk6_release.json`). Most new corrections belong here.
+2. `variant_groups`: 3-way context matching with 1->N group expansion and conflicting-foreign-field inverse reconciliation (`repairs/revelation_release.json`).
+3. `daily_reorder`: daily-only slot permutation with successor-order detection (`repairs/good_friday_order.json`).
+4. `exact_snapshot`: full-array or keyed-subset exact predecessor/successor snapshot transitions (`repairs/holy_week_continuation.json`, `repairs/jeremiah_followup.json`).
 
 ### Top-level keys
 
@@ -28,15 +33,15 @@ Every declarative spec in `repairs/` uses `"schema": "lectionary-repair-spec-v1"
 | `schema` | Yes | Must be `"lectionary-repair-spec-v1"`. |
 | `name` | Yes | Layer identifier (`spec_name` in `repairs/registry.json`). |
 | `error_prefix` | Recommended | Prefix used in all fail-closed `ValueError` messages. |
-| `mode` | Optional | Default (standard row/daily `edits`), `"variant_groups"`, `"daily_reorder"`, `"exact_subset"`, or `"exact_corpus"`. |
-| `fixture` | Yes | `{"path": "<repo-relative>", "sha256": "<hex>"}` for the frozen predecessor JSON/JSON.GZ fixture. |
+| `mode` | Optional | `"row_edits"` (default), `"variant_groups"`, `"daily_reorder"`, or `"exact_snapshot"`. |
+| `fixture` | Yes | `{"path": "<repo-relative>", "sha256": "<64 lowercase hex>"}` for the frozen predecessor JSON/JSON.GZ fixture. |
 | `secondary_fixtures` | Optional | Additional pinned fixtures (e.g. `published_reverse` in `jsonl.gz` format). |
 | `proof` | Optional | Either `{"path": "...", "sha256": "...", "pinned_files_field": "files"}` or `{"literal": {...}}`. |
 | `assertions` | Recommended | List of fail-closed source assertions checked fresh on every `authenticate()` call. |
 | `lifecycle_fields` | Optional | Overrides the default lifecycle completeness guard fields (`active`, `status`, `state`, `include_in_current_index`, `removal_effective_version`). |
-| `reverse` / `daily` | Mode-dependent | Target edits, matching mode, `forbidden_disclosure_keys`, and renumbering rules (or mode sub-objects for `variant_groups`, `daily_reorder`, `exact_subset`, `exact_corpus`). |
+| `reverse` / `daily` | For `row_edits` | Target edits, matching mode, `forbidden_disclosure_keys`, and renumbering rules (or mode sub-object `variant_groups`+`variant_rules`, `daily_reorder`, or `exact_snapshot`). |
 
-### Supported row operations (standard mode)
+### Supported row operations (`row_edits` mode)
 
 Inside `reverse.edits` and `daily.edits`:
 
@@ -46,7 +51,20 @@ Inside `reverse.edits` and `daily.edits`:
 - `add_row`: materializes a new row from an inline `row` object or by cloning `from_identity_key`, applying `fields` and `post_edits`, and inserting at `position` (`"append"`, `{"index": N}`, `{"after_identity_key": "..."}`, or `{"before_identity_key": "..."}`).
 - `remove_from_daily`: removes `target_identity_key` / `target_identity_keys` (optionally scoped by `"dates"`) and renumbers `reading_order` when `renumber_reading_order` is true (default).
 
-## 3. Worked Example: The `pk6_release` Pilot
+## 3. Starting from the Correction Template
+
+Start a typical new correction by copying [docs/templates/correction-template.json](templates/correction-template.json). It uses only `row_edits` building blocks and needs zero new Python:
+
+1. **Predecessor `fixture` & `proof` + `assertions`**: pin the frozen predecessor snapshot (`sha256`), optional review receipt (`proof`), and any source file or read-only SQLite assertions that must still match before edits run.
+2. **Reverse `edits`**:
+   - Attach a disclosure note (`attach_disclosure_note`) referencing `$proof.path` / `$proof.sha256` on companion rows.
+   - Retire superseded rows (`retire_row`) with explicit `removed_marker` and `removal_effective_version` while leaving inactive history in reverse.
+   - Add source-qualified replacements (`add_row` cloning `from_identity_key` at `{"after_identity_key": ...}`, setting a distinct `source_locator` so `identity_or_locator` matching stays unambiguous, plus `post_edits` disclosure).
+3. **Daily `edits`**:
+   - Remove retired appointments (`remove_from_daily`) on the affected `"dates"` and keep `"renumber_reading_order": true` so `reading_order` stays contiguous (`1..N`).
+4. **Fail-closed guards**: setting `forbidden_disclosure_keys` on `reverse` and `daily` rejects forged notes on unqualified rows or non-target dates.
+
+## 4. Worked Example: The `pk6_release` Pilot
 
 `repairs/pk6_release.json` replaced the hand-coded projection/inverse logic in `pk6_release_repairs.py`:
 
@@ -109,7 +127,7 @@ Inside `reverse.edits` and `daily.edits`:
 
 In `pk6_release_repairs.py`, the public entry points simply delegate to `_LAYER = repair_engine.load_layer('repairs/pk6_release.json')`, preserving the existing module interface imported by frozen replay scripts and tests.
 
-## 4. Source Assertions
+## 5. Source Assertions
 
 `RepairLayer.authenticate()` rejects path escapes or symlinks and verifies every declared assertion before any row is projected or inverted:
 
@@ -120,7 +138,7 @@ In `pk6_release_repairs.py`, the public entry points simply delegate to `_LAYER 
 - `file_line_startswith`: asserts line `line` starts with `prefix`.
 - `sqlite_query`: opens SQLite database `path` read-only with `?mode=ro&immutable=1` and asserts `[list(r) for r in conn.execute(query).fetchall()] == expected`.
 
-## 5. How the Derived Inverse Works
+## 6. How the Derived Inverse Works
 
 Every layer derives its exact inverse from the declaration plus its authenticated predecessor fixture — never hand-written reverse code:
 
@@ -130,18 +148,18 @@ Every layer derives its exact inverse from the declaration plus its authenticate
 4. **Daily removals & additions**: `restore_daily()` restores removed rows from `originals` into their original positions and restores original `reading_order` values when `renumber_reading_order` is enabled, dropping rows added by `add_row`.
 5. **Completeness, replay & wrong-date guards**: Missing or duplicated targets, `forbidden_disclosure_keys` on unrelated contexts/dates, or tampered post-edit rows fail closed with `ValueError`. Replaying an already-projected input restores to the predecessor first and re-projects to guarantee idempotency.
 
-## 6. Adding a New Correction & Registry Ordering
+## 7. Adding a New Correction & Registry Ordering
 
 To add a release correction for version `1.3.x`:
 
 1. Freeze any new source receipts under `sources/` and generate an immutable predecessor fixture snapshot if needed (never edit existing hash-pinned files under `sources/` or `tests/fixtures/`).
-2. Create `repairs/<correction_name>.json` using `lectionary-repair-spec-v1`.
+2. Create `repairs/<correction_name>.json` from [docs/templates/correction-template.json](templates/correction-template.json) using `lectionary-repair-spec-v1`.
 3. Register the spec at the appropriate position in [repairs/registry.json](../repairs/registry.json) with `id`, `spec`, `spec_name`, `module`, `release_version`, `scope`, and `apply_stage`.
 4. Add a thin wrapper module if release scripts or tests import by module name, and wire it into [scripts/apply_review_repairs.py](../scripts/apply_review_repairs.py) and [scripts/review_release_contract.py](../scripts/review_release_contract.py) in registry order.
 5. Verify staging: `repairs/` is copied as a directory by `tests/helpers/copy_review_build_inputs.cjs` so isolated Node/build sandboxes load every spec and `repairs/registry.json`.
-6. Run `tests/test_repair_registry.py` (verifies every `repairs/*.json` spec is registered and executed/inverted in exact registry order) plus dedicated unit/parity tests.
+6. Run `tests/test_repair_registry.py` and `tests/test_declarative_correction_workflow.py` plus dedicated unit/parity tests.
 
-## 7. Verification (Rule 3 Package Invariance)
+## 8. Verification (Rule 3 Package Invariance)
 
 After any change to repair specs, `repair_engine.py`, or build scripts, prove that existing published package bytes are unchanged (or change only as intended for a versioned release):
 
