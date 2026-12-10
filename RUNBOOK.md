@@ -43,7 +43,10 @@ For isolated reading reconciliations, use explicit preservation modes:
 LECTIONARY_DISABLE_VAULT_PUBLISH=1 python3 build_lectionary_reference.py --preserve-legacy-passage-snapshot
 LECTIONARY_DISABLE_VAULT_PUBLISH=1 python3 build_design_deliverables.py --data-only
 node scripts/build_npm_package.mjs
+npm run verify:package
 ```
+
+`npm run verify:package` automates Rule 3 reproducibility checks from a clean working tree: it runs `scripts/verify_package_reproducible.mjs` inside `uv`, rebuilds the npm package, verifies every file under `packages/lectionary-data` matches committed bytes (allowing only `meta.json`'s `source_repo_commit` and `generated_at` to differ), and restores the working tree.
 
 The source builder still writes generated/cache artifacts; disabling vault publication is not a read-only switch. Vault publishing is controlled by `LECTIONARY_VAULT_DIR`: when unset (or when `LECTIONARY_DISABLE_VAULT_PUBLISH=1` is set), builders skip vault writes without creating directories outside the repository. When `LECTIONARY_VAULT_DIR` is set, builders append the standard reference sub-paths under that root (`LECTIONARY_VAULT_DATA` can override the `data/` copy destination for `build_lectionary_crosswalk.py` and `build_bible_chapter_lectionary_index.py`). Note that `build_special_service_reference.py` remains untouched because its SHA-256 is pinned in immutable `sources/` manifests; `build_lectionary_reference.py` forwards `LECTIONARY_DISABLE_VAULT_PUBLISH=1` to it when `LECTIONARY_VAULT_DIR` is unset (set `LECTIONARY_DISABLE_VAULT_PUBLISH=1` when running `build_special_service_reference.py` directly). The design `--data-only` mode retains historical prose and the date-specific Today snapshot while regenerating current data. The npm builder preserves current calendar/catalog APIs, exports, schema, Synaxarium, README and license; verify its supported-version guard before changing a release version.
 
