@@ -69,4 +69,4 @@ node --test tests/npm_pascha_daily.test.cjs tests/npm_builder_preservation.test.
 ```
 
 The wider source, package and tarball gates are documented in
-[LECTIONARY_VALIDATION_PLAN.md](LECTIONARY_VALIDATION_PLAN.md).
+[LECTIONARY_VALIDATION_PLAN.md](../LECTIONARY_VALIDATION_PLAN.md).

@@ -638,8 +638,8 @@ def synchronize_bright_service_order():
 
 def copy_special_datasets():
     required_sources = {
-        'pascha_day_hour_index.csv': [DATA / 'pascha_day_hour_index.csv', WORK / 'out2' / 'pascha_day_hour_index.csv'],
-        'pascha_day_hour_index.jsonl': [DATA / 'pascha_day_hour_index.jsonl', WORK / 'out2' / 'pascha_day_hour_index.jsonl'],
+        'pascha_day_hour_index.csv': [DATA / 'pascha_day_hour_index.csv'],
+        'pascha_day_hour_index.jsonl': [DATA / 'pascha_day_hour_index.jsonl'],
         'bright_saturday_service_order.csv': [DATA / 'bright_saturday_service_order.csv'],
     }
     missing = []

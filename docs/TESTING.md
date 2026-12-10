@@ -181,7 +181,7 @@ The historical `CalendarArtifactRegressionTests` class now runs on every
 `@andraws/lectionary-data@1.3.6`, committed as
 `tests/fixtures/lectionary-data-1.3.6.tgz` (2.7 MB). Before any member is read,
 the test checks the archive's SHA-512 against the registry integrity frozen in
-[the 1.3.7 release record](LECTIONARY_1_3_7_RELEASE.md)
+[the 1.3.7 release record](history/LECTIONARY_1_3_7_RELEASE.md)
 (`sha512-FD4T8t3E…ZtFAag==`). It then extracts only the reverse index,
 Synaxarium and 2026–2028 daily files into a temporary directory. A tampered
 archive fails closed. All 16 tests and 21 subtests run, with no skips, in about

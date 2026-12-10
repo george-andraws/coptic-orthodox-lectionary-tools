@@ -2,7 +2,7 @@
 
 Package: [`@andraws/lectionary-data@1.3.10`](https://www.npmjs.com/package/@andraws/lectionary-data/v/1.3.10). Predecessor: authenticated published 1.3.9.
 
-The release is published. Registry bytes matched the exact tested archive, not just its version label. The [portable receipt](releases/lectionary-data-1.3.10.json) records archive size, SHA-1, SHA-256, npm integrity, all 11 packed members and 42 reviewed source/test inputs. Initial repository reconciliation on November 13, 2026 confirmed those publication input and member hashes without rebuilding or modifying the published data. The later repository-only validator correction below intentionally changes two source files; its inputs are bound separately rather than refreshing the original publication pins.
+The release is published. Registry bytes matched the exact tested archive, not just its version label. The [portable receipt](../releases/lectionary-data-1.3.10.json) records archive size, SHA-1, SHA-256, npm integrity, all 11 packed members and 42 reviewed source/test inputs. Initial repository reconciliation on November 13, 2026 confirmed those publication input and member hashes without rebuilding or modifying the published data. The later repository-only validator correction below intentionally changes two source files; its inputs are bound separately rather than refreshing the original publication pins.
 
 ## Changes and source boundaries
 
@@ -12,7 +12,7 @@ The release is published. Registry bytes matched the exact tested archive, not j
 - **PK11:** Remove internal review prose from current display references, retain the exact previous labels in structured disclosure and leave empty canonical arrays and held numeric source coordinates qualified. No speculative verse alignment is added.
 - Extend the version-aware release projections and inverse checks. Historical source fixtures remain pinned; adapters authenticate the final public stage before applying earlier-stage oracles. Serialized report counts and source attestations remain checked rather than bypassed.
 
-Evidence and predecessor fixtures live in [`sources/revelation-review-1.3.10/`](../sources/revelation-review-1.3.10/). Source-owned stages are `revelation_release_repairs.py` and `pk6_release_repairs.py`. Psalm annotations are applied through `evidence_followup_repairs.py` before the final release stages. `scripts/review_release_contract.py` owns stage projections and exact inverse validation. The npm builder and actual package validators consume those stages.
+Evidence and predecessor fixtures live in [`sources/revelation-review-1.3.10/`](../../sources/revelation-review-1.3.10/). Source-owned stages are `revelation_release_repairs.py` and `pk6_release_repairs.py`. Psalm annotations are applied through `evidence_followup_repairs.py` before the final release stages. `scripts/review_release_contract.py` owns stage projections and exact inverse validation. The npm builder and actual package validators consume those stages.
 
 ## Preserved behavior
 

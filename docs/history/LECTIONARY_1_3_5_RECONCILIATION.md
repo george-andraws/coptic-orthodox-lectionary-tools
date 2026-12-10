@@ -11,7 +11,7 @@ The registry published `@andraws/lectionary-data@1.3.5` at `2026-10-20T00:21:24.
 - Tarball SHA-256: `2bce78f092c318bdf5dc67a0b0bc1e300b668418ca98b0ff7e3742b1f31ae509`
 - Tarball size: 2,487,936 bytes; 11 files; 49,724,775 unpacked bytes.
 
-[Per-file hashes, installed comparison and builder replay](receipts/lectionary-1.3.5-artifact.json) record the exact observations. All 11 tar members match the repository's package directory and the canonical site's installed 1.3.5 package. A fresh local `npm pack` is byte-identical to the downloaded registry tarball, including its archive bytes, not merely parsed JSON.
+[Per-file hashes, installed comparison and builder replay](../receipts/lectionary-1.3.5-artifact.json) record the exact observations. All 11 tar members match the repository's package directory and the canonical site's installed 1.3.5 package. A fresh local `npm pack` is byte-identical to the downloaded registry tarball, including its archive bytes, not merely parsed JSON.
 
 No runtime package member is changed by this reconciliation. In particular, `meta.json` and the stale packed README are retained exactly. Updated repository documentation does not mutate npm's immutable artifact.
 
