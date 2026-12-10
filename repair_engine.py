@@ -1,0 +1,630 @@
+"""Declarative repair layer engine with source authentication and exact inverses.
+
+Reads a JSON repair declaration (schema ``lectionary-repair-spec-v1``),
+authenticates pinned source files, line assertions, and read-only SQLite
+queries fresh on every call, projects forward edits onto reverse/daily views,
+and derives exact inverses from the declaration and frozen predecessor fixture.
+"""
+from __future__ import annotations
+
+import copy
+import gzip
+import hashlib
+import json
+import sqlite3
+from functools import lru_cache
+from pathlib import Path, PurePosixPath
+from typing import Any, Callable
+
+import source_paths
+
+ROOT = Path(__file__).resolve().parent
+SCHEMA = 'lectionary-repair-spec-v1'
+DEFAULT_LIFECYCLE_FIELDS = (
+    'active',
+    'status',
+    'state',
+    'include_in_current_index',
+    'removal_effective_version',
+)
+
+
+def _json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
+
+
+def _read_authenticated(
+    relative: str,
+    digest: str | None = None,
+    *,
+    root: Path = ROOT,
+    prefix: str = 'Repair',
+) -> bytes:
+    """Resolve and read a repo-relative file without path escape or symlink drift."""
+    if not isinstance(relative, str) or not relative or '\\' in relative:
+        raise ValueError(f'{prefix} source path escape')
+    pure = PurePosixPath(relative)
+    if pure.is_absolute() or '..' in pure.parts:
+        raise ValueError(f'{prefix} source path escape')
+    path = source_paths.resolve(root, relative)
+    root_resolved = root.resolve()
+    if path.is_symlink() or not path.resolve().is_relative_to(root_resolved):
+        raise ValueError(f'{prefix} source path escape')
+    data = path.read_bytes()
+    if digest is not None and hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError(f'{prefix} source authentication failed: {relative}')
+    return data
+
+
+@lru_cache(maxsize=16)
+def _decode_json_gz(data: bytes) -> Any:
+    return json.loads(gzip.decompress(data))
+
+
+def _resolve_proof_path(spec: dict[str, Any], proof: dict[str, Any] | None) -> str:
+    if 'path' in spec:
+        return spec['path']
+    if 'path_from_proof' in spec:
+        if proof is None:
+            raise ValueError('Assertion requires proof document')
+        cursor: Any = proof
+        for key in spec['path_from_proof']:
+            cursor = cursor[key]
+        if not isinstance(cursor, str):
+            raise ValueError('Proof path reference must resolve to a string')
+        return cursor
+    raise ValueError('Assertion requires path or path_from_proof')
+
+
+def _substitute_placeholders(value: Any, proof: dict[str, Any] | None, proof_cfg: dict[str, Any] | None) -> Any:
+    if isinstance(value, str):
+        if value == '$proof.path' and proof_cfg:
+            return proof_cfg['path']
+        if value == '$proof.sha256' and proof_cfg:
+            return proof_cfg['sha256']
+        return value
+    if isinstance(value, list):
+        return [_substitute_placeholders(item, proof, proof_cfg) for item in value]
+    if isinstance(value, dict):
+        return {k: _substitute_placeholders(v, proof, proof_cfg) for k, v in value.items()}
+    return value
+
+
+def _apply_row_edit(
+    row: dict[str, Any],
+    edit: dict[str, Any],
+    proof: dict[str, Any] | None,
+    proof_cfg: dict[str, Any] | None,
+) -> dict[str, Any]:
+    op = edit['op']
+    result = copy.deepcopy(row)
+    if op == 'attach_disclosure_note':
+        key = edit['disclosure_key']
+        note: dict[str, Any] = {}
+        if edit.get('include_proof'):
+            if proof is None:
+                raise ValueError('attach_disclosure_note with include_proof requires proof')
+            note.update(copy.deepcopy(proof))
+        extra = _substitute_placeholders(edit.get('extra', {}), proof, proof_cfg)
+        note.update(extra)
+        disclosures = json.loads(result['source_disclosure'])
+        mode = edit.get('mode', 'merge_into_sources')
+        if mode == 'merge_into_sources':
+            for source in disclosures:
+                source[key] = copy.deepcopy(note)
+        elif mode == 'append':
+            disclosures.append(copy.deepcopy(note))
+            if 'source_disclosure_count' in result:
+                result['source_disclosure_count'] = str(len(disclosures))
+        else:
+            raise ValueError(f'Unsupported disclosure mode: {mode}')
+        result['source_disclosure'] = _json(disclosures)
+        return result
+
+    if op == 'retire_row':
+        updates: dict[str, Any] = {
+            'active': edit.get('active', False),
+            'status': edit.get('status', 'removed'),
+            'removed_marker': edit['removed_marker'],
+            'removal_effective_version': edit['removal_effective_version'],
+        }
+        if 'current_status' in edit:
+            updates['current_status'] = edit['current_status']
+        if 'extra_fields' in edit:
+            updates.update(copy.deepcopy(edit['extra_fields']))
+        result.update(updates)
+        return result
+
+    if op == 'set_fields':
+        result.update(copy.deepcopy(edit['fields']))
+        return result
+
+    raise ValueError(f'Unsupported row edit op: {op}')
+
+
+def _check(row: dict[str, Any], expected: dict[str, Any], lifecycle_fields: tuple[str, ...], prefix: str) -> None:
+    for field, value in expected.items():
+        if field not in row or _json(row[field]) != _json(value):
+            raise ValueError(f'{prefix} source/context/coordinate drift: {field}')
+    for field in lifecycle_fields:
+        if field not in expected and field in row:
+            raise ValueError(f'{prefix} unexpected lifecycle field: {field}')
+
+
+def _rewrite(row: dict[str, Any], before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any]:
+    result = copy.deepcopy(row)
+    for field in set(before) | set(after):
+        if field not in after:
+            result.pop(field, None)
+        elif field not in before or _json(before[field]) != _json(after[field]):
+            result[field] = copy.deepcopy(after[field])
+    return result
+
+
+def _row_matches(row: dict[str, Any], target: dict[str, Any], mode: str) -> bool:
+    if mode == 'identity_or_locator':
+        return (
+            row.get('identity_key') == target.get('identity_key')
+            or row.get('source_locator') == target.get('source_locator')
+        )
+    if mode == 'identity_key':
+        return row.get('identity_key') == target.get('identity_key')
+    raise ValueError(f'Unsupported match_mode: {mode}')
+
+
+def _target_ids_for_edit(edit: dict[str, Any]) -> set[str]:
+    ids: set[str] = set()
+    if 'target_identity_key' in edit:
+        ids.add(edit['target_identity_key'])
+    for item in edit.get('target_identity_keys', ()):
+        ids.add(item)
+    return ids
+
+
+def _materialize_added_row(
+    edit: dict[str, Any],
+    pool: list[dict[str, Any]],
+    proof: dict[str, Any] | None,
+    proof_cfg: dict[str, Any] | None,
+) -> dict[str, Any]:
+    if 'row' in edit:
+        base = copy.deepcopy(edit['row'])
+    elif 'from_identity_key' in edit:
+        matches = [r for r in pool if r.get('identity_key') == edit['from_identity_key']]
+        if len(matches) != 1:
+            raise ValueError(f"add_row template not unique: {edit['from_identity_key']}")
+        base = copy.deepcopy(matches[0])
+        if 'fields' in edit:
+            base.update(copy.deepcopy(edit['fields']))
+    else:
+        raise ValueError('add_row requires row or from_identity_key')
+    for sub in edit.get('post_edits', ()):
+        base = _apply_row_edit(base, sub, proof, proof_cfg)
+    return base
+
+
+def _insert_at_position(
+    rows: list[dict[str, Any]],
+    new_row: dict[str, Any],
+    position: Any,
+) -> list[dict[str, Any]]:
+    output = list(rows)
+    if position is None or position == 'append':
+        output.append(copy.deepcopy(new_row))
+        return output
+    if isinstance(position, dict) and 'index' in position:
+        idx = int(position['index'])
+        output.insert(idx, copy.deepcopy(new_row))
+        return output
+    if isinstance(position, dict) and 'after_identity_key' in position:
+        anchor = position['after_identity_key']
+        for i, row in enumerate(output):
+            if row.get('identity_key') == anchor:
+                output.insert(i + 1, copy.deepcopy(new_row))
+                return output
+        raise ValueError(f'add_row anchor not found: {anchor}')
+    if isinstance(position, dict) and 'before_identity_key' in position:
+        anchor = position['before_identity_key']
+        for i, row in enumerate(output):
+            if row.get('identity_key') == anchor:
+                output.insert(i, copy.deepcopy(new_row))
+                return output
+        raise ValueError(f'add_row anchor not found: {anchor}')
+    raise ValueError(f'Unsupported add_row position: {position}')
+
+
+class RepairLayer:
+    """Compiled runtime handle for a declarative repair specification."""
+
+    def __init__(self, spec: dict[str, Any], *, root: Path = ROOT) -> None:
+        if spec.get('schema') != SCHEMA:
+            raise ValueError(f"Unsupported repair spec schema: {spec.get('schema')!r}")
+        self.spec = spec
+        self.root = root
+        self.prefix = spec.get('error_prefix') or spec.get('name') or 'Repair'
+        self.fixture_cfg = spec['fixture']
+        self.proof_cfg = spec.get('proof')
+        self.lifecycle_fields = tuple(spec.get('lifecycle_fields', DEFAULT_LIFECYCLE_FIELDS))
+
+    def baseline(self) -> dict[str, Any]:
+        """Read and authenticate the frozen predecessor fixture fresh on every call."""
+        raw = _read_authenticated(
+            self.fixture_cfg['path'],
+            self.fixture_cfg['sha256'],
+            root=self.root,
+            prefix=self.prefix,
+        )
+        if self.fixture_cfg['path'].endswith('.gz'):
+            return _decode_json_gz(raw)
+        return json.loads(raw.decode('utf-8'))
+
+    def authenticate(self) -> dict[str, Any] | None:
+        """Authenticate pinned sources, file assertions, and read-only SQLite checks."""
+        proof: dict[str, Any] | None = None
+        if self.proof_cfg is not None:
+            proof = json.loads(
+                _read_authenticated(
+                    self.proof_cfg['path'],
+                    self.proof_cfg['sha256'],
+                    root=self.root,
+                    prefix=self.prefix,
+                ).decode('utf-8')
+            )
+            pinned_field = self.proof_cfg.get('pinned_files_field')
+            if pinned_field:
+                for rel_path, digest in proof[pinned_field].items():
+                    _read_authenticated(rel_path, digest, root=self.root, prefix=self.prefix)
+
+        for assertion in self.spec.get('assertions', ()):
+            self._check_assertion(assertion, proof)
+        return proof
+
+    def _check_assertion(self, assertion: dict[str, Any], proof: dict[str, Any] | None) -> None:
+        kind = assertion['type']
+        if kind == 'pinned_sha256':
+            _read_authenticated(
+                assertion['path'],
+                assertion['sha256'],
+                root=self.root,
+                prefix=self.prefix,
+            )
+            return
+
+        if kind in ('file_contains', 'file_line_equals', 'file_line_contains'):
+            rel = _resolve_proof_path(assertion, proof)
+            text = _read_authenticated(rel, root=self.root, prefix=self.prefix).decode('utf-8')
+            err = assertion.get('error') or f'{self.prefix} retained source context drift'
+            if kind == 'file_contains':
+                if assertion['substring'] not in text:
+                    raise ValueError(err)
+                return
+            lines = text.splitlines()
+            line_no = int(assertion['line'])
+            if line_no < 1 or line_no > len(lines):
+                raise ValueError(err)
+            line_val = lines[line_no - 1]
+            if kind == 'file_line_equals':
+                actual = line_val.strip() if assertion.get('strip') else line_val
+                if actual != assertion['expected']:
+                    raise ValueError(err)
+                return
+            if assertion['substring'] not in line_val:
+                raise ValueError(err)
+            return
+
+        if kind == 'sqlite_query':
+            rel = assertion['path']
+            _read_authenticated(rel, root=self.root, prefix=self.prefix)
+            db_path = source_paths.resolve(self.root, rel)
+            err = assertion.get('error') or f'{self.prefix} upstream SQLite assertion failed'
+            with sqlite3.connect(db_path.as_uri() + '?mode=ro&immutable=1', uri=True) as conn:
+                rows = [list(r) for r in conn.execute(assertion['query']).fetchall()]
+            if rows != assertion['expected']:
+                raise ValueError(err)
+            return
+
+        raise ValueError(f'{self.prefix} unsupported assertion type: {kind}')
+
+    def _reverse_expected(
+        self,
+        originals: list[dict[str, Any]],
+        proof: dict[str, Any] | None,
+    ) -> tuple[dict[str, dict[str, Any]], list[tuple[dict[str, Any], dict[str, Any]]]]:
+        rev_cfg = self.spec.get('reverse', {})
+        edits = rev_cfg.get('edits', ())
+        expected_by_id: dict[str, dict[str, Any]] = {
+            old['identity_key']: copy.deepcopy(old) for old in originals
+        }
+        added_rows: list[tuple[dict[str, Any], dict[str, Any]]] = []
+        for edit in edits:
+            if edit['op'] == 'add_row':
+                new_row = _materialize_added_row(edit, originals, proof, self.proof_cfg)
+                added_rows.append((new_row, edit))
+                continue
+            targets = _target_ids_for_edit(edit)
+            for ident, current in list(expected_by_id.items()):
+                if not targets or ident in targets:
+                    expected_by_id[ident] = _apply_row_edit(current, edit, proof, self.proof_cfg)
+        return expected_by_id, added_rows
+
+    def _reverse(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        inverse: bool,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        rev_cfg = self.spec.get('reverse', {})
+        fixture_key = rev_cfg.get('fixture_key', 'reverse_rows')
+        originals = self.baseline()[fixture_key]
+        proof = (authenticate_fn or self.authenticate)()
+        match_mode = rev_cfg.get('match_mode', 'identity_or_locator')
+        forbidden = tuple(rev_cfg.get('forbidden_disclosure_keys', ()))
+        require_all = rev_cfg.get('require_all_targets', True)
+
+        expected_by_id, added_rows = self._reverse_expected(originals, proof)
+        added_by_id = {row['identity_key']: row for row, _ in added_rows}
+
+        seen_originals: set[str] = set()
+        seen_added: set[str] = set()
+        output: list[dict[str, Any]] = []
+
+        for row in rows:
+            added_matches = [
+                added for added in added_by_id.values() if _row_matches(row, added, match_mode)
+            ]
+            orig_matches = [
+                old for old in originals if _row_matches(row, old, match_mode)
+            ]
+            if added_matches and orig_matches:
+                raise ValueError(f'{self.prefix} reverse membership duplicated or ambiguous')
+            if added_matches:
+                if len(added_matches) != 1 or added_matches[0]['identity_key'] in seen_added:
+                    raise ValueError(f'{self.prefix} reverse membership duplicated or ambiguous')
+                added_expected = added_matches[0]
+                _check(row, added_expected, self.lifecycle_fields, self.prefix)
+                seen_added.add(added_expected['identity_key'])
+                if not inverse:
+                    output.append(copy.deepcopy(row))
+                continue
+
+            if not orig_matches:
+                disclosure_text = row.get('source_disclosure', '')
+                if any(marker in disclosure_text for marker in forbidden):
+                    raise ValueError(f'{self.prefix} source note attached to an unqualified context')
+                output.append(copy.deepcopy(row))
+                continue
+
+            if len(orig_matches) != 1 or orig_matches[0]['identity_key'] in seen_originals:
+                raise ValueError(f'{self.prefix} reverse membership duplicated or ambiguous')
+            old = orig_matches[0]
+            ident = old['identity_key']
+            seen_originals.add(ident)
+            expected = expected_by_id[ident]
+            before, after = (expected, old) if inverse else (old, expected)
+            changed_fields = [
+                k for k in set(old) | set(expected)
+                if k not in old or k not in expected or _json(old[k]) != _json(expected[k])
+            ]
+            already_projected = False
+            if not inverse and expected != old:
+                if 'source_disclosure' in changed_fields and row.get('source_disclosure') == expected.get('source_disclosure'):
+                    already_projected = True
+                elif all(
+                    (k in row and k in expected and _json(row[k]) == _json(expected[k]))
+                    or (k not in row and k not in expected)
+                    for k in changed_fields
+                ):
+                    already_projected = True
+            if already_projected:
+                _check(row, expected, self.lifecycle_fields, self.prefix)
+                output.append(copy.deepcopy(row))
+            else:
+                _check(row, before, self.lifecycle_fields, self.prefix)
+                output.append(_rewrite(row, before, after))
+
+        if require_all and seen_originals != {old['identity_key'] for old in originals}:
+            raise ValueError(f'{self.prefix} reverse membership incomplete')
+        if inverse and seen_added != set(added_by_id):
+            raise ValueError(f'{self.prefix} reverse added membership incomplete')
+
+        if not inverse:
+            for new_row, edit in added_rows:
+                if new_row['identity_key'] not in seen_added:
+                    output = _insert_at_position(output, new_row, edit.get('position'))
+        return output
+
+    def project_reverse(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        return self._reverse(rows, inverse=False, authenticate_fn=authenticate_fn)
+
+    def restore_reverse(
+        self,
+        rows: list[dict[str, Any]],
+        *,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        return self._reverse(rows, inverse=True, authenticate_fn=authenticate_fn)
+
+    def _expected_daily(
+        self,
+        originals: list[dict[str, Any]],
+        date: str,
+        proof: dict[str, Any] | None,
+    ) -> tuple[list[dict[str, Any]], list[tuple[int, dict[str, Any]]], bool]:
+        daily_cfg = self.spec.get('daily', {})
+        edits = daily_cfg.get('edits', ())
+        working = [copy.deepcopy(r) for r in originals]
+        renumber = False
+        added_identities: list[str] = []
+
+        for edit in edits:
+            op = edit['op']
+            dates_filter = edit.get('dates')
+            if dates_filter is not None and date not in dates_filter:
+                continue
+            if op == 'remove_from_daily':
+                targets = _target_ids_for_edit(edit)
+                working = [r for r in working if r.get('identity_key') not in targets]
+                if edit.get('renumber_reading_order', True):
+                    renumber = True
+            elif op == 'add_row':
+                new_row = _materialize_added_row(edit, originals, proof, self.proof_cfg)
+                working = _insert_at_position(working, new_row, edit.get('position'))
+                added_identities.append(new_row['identity_key'])
+                if edit.get('renumber_reading_order', True):
+                    renumber = True
+            else:
+                targets = _target_ids_for_edit(edit)
+                working = [
+                    _apply_row_edit(r, edit, proof, self.proof_cfg)
+                    if (not targets or r.get('identity_key') in targets)
+                    else r
+                    for r in working
+                ]
+
+        if renumber:
+            working = [dict(r, reading_order=i) for i, r in enumerate(working, 1)]
+        added_positions = [
+            (i, r) for i, r in enumerate(working) if r.get('identity_key') in added_identities
+        ]
+        return working, added_positions, renumber
+
+    def _daily(
+        self,
+        rows: list[dict[str, Any]],
+        date: str,
+        *,
+        inverse: bool,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        baseline_data = self.baseline()
+        daily_cfg = self.spec.get('daily', {})
+        fixture_key = daily_cfg.get('fixture_key', 'daily')
+        frozen = baseline_data[fixture_key]
+        forbidden = tuple(daily_cfg.get('forbidden_disclosure_keys', ()))
+
+        protected_ids: set[str] = set()
+        for r in baseline_data.get(self.spec.get('reverse', {}).get('fixture_key', 'reverse_rows'), ()):
+            protected_ids.add(r['identity_key'])
+        for edit in daily_cfg.get('edits', ()):
+            protected_ids.update(_target_ids_for_edit(edit))
+
+        if date not in frozen:
+            if any(
+                r.get('identity_key') in protected_ids
+                or any(marker in r.get('source_disclosure', '') for marker in forbidden)
+                for r in rows
+            ):
+                raise ValueError(f'{self.prefix} appointment/note rebound to wrong daily date')
+            return copy.deepcopy(rows)
+
+        proof = (authenticate_fn or self.authenticate)()
+        originals = frozen[date]
+        expected, added_positions, renumber = self._expected_daily(originals, date, proof)
+
+        is_post_edit_replay = False
+        if not inverse and len(rows) == len(expected) and expected != originals:
+            if len(expected) != len(originals):
+                is_post_edit_replay = True
+            else:
+                try:
+                    for r, exp in zip(rows, expected):
+                        _check(r, exp, self.lifecycle_fields, self.prefix)
+                    is_post_edit_replay = True
+                except ValueError:
+                    is_post_edit_replay = False
+        if is_post_edit_replay:
+            # Explicit replay control, not an authenticity oracle for new data.
+            restored = self._daily(rows, date, inverse=True, authenticate_fn=authenticate_fn)
+            return self._daily(restored, date, inverse=False, authenticate_fn=authenticate_fn)
+
+        before = expected if inverse else originals
+        if len(rows) != len(before):
+            raise ValueError(f'{self.prefix} complete daily membership drift')
+        for row, ref in zip(rows, before):
+            _check(row, ref, self.lifecycle_fields, self.prefix)
+
+        if inverse:
+            removed_ids: set[str] = set()
+            for edit in daily_cfg.get('edits', ()):
+                if edit['op'] == 'remove_from_daily':
+                    removed_ids.update(_target_ids_for_edit(edit))
+            added_indices = {idx for idx, _ in added_positions}
+            kept_supplied = [copy.deepcopy(r) for i, r in enumerate(rows) if i not in added_indices]
+            kept_expected = [copy.deepcopy(r) for i, r in enumerate(expected) if i not in added_indices]
+            kept_originals = [r for r in originals if r.get('identity_key') not in removed_ids]
+            if len(kept_supplied) != len(kept_originals):
+                raise ValueError(f'{self.prefix} complete daily membership drift')
+
+            restored_kept: list[dict[str, Any]] = []
+            for sup, exp, orig in zip(kept_supplied, kept_expected, kept_originals):
+                restored = _rewrite(sup, exp, orig)
+                if renumber and 'reading_order' in orig:
+                    restored['reading_order'] = orig['reading_order']
+                restored_kept.append(restored)
+
+            supplied_iter = iter(restored_kept)
+            result: list[dict[str, Any]] = []
+            for orig in originals:
+                if orig.get('identity_key') in removed_ids:
+                    result.append(copy.deepcopy(orig))
+                else:
+                    result.append(next(supplied_iter))
+            return result
+
+        # Forward projection preserving foreign fields on kept rows.
+        working = [copy.deepcopy(r) for r in rows]
+        for edit in daily_cfg.get('edits', ()):
+            dates_filter = edit.get('dates')
+            if dates_filter is not None and date not in dates_filter:
+                continue
+            op = edit['op']
+            if op == 'remove_from_daily':
+                targets = _target_ids_for_edit(edit)
+                working = [r for r in working if r.get('identity_key') not in targets]
+            elif op == 'add_row':
+                new_row = _materialize_added_row(edit, originals, proof, self.proof_cfg)
+                working = _insert_at_position(working, new_row, edit.get('position'))
+            else:
+                targets = _target_ids_for_edit(edit)
+                working = [
+                    _apply_row_edit(r, edit, proof, self.proof_cfg)
+                    if (not targets or r.get('identity_key') in targets)
+                    else r
+                    for r in working
+                ]
+        if renumber:
+            working = [dict(r, reading_order=i) for i, r in enumerate(working, 1)]
+        return working
+
+    def project_daily(
+        self,
+        rows: list[dict[str, Any]],
+        date: str,
+        *,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        return self._daily(rows, date, inverse=False, authenticate_fn=authenticate_fn)
+
+    def restore_daily(
+        self,
+        rows: list[dict[str, Any]],
+        date: str,
+        *,
+        authenticate_fn: Callable[[], dict[str, Any] | None] | None = None,
+    ) -> list[dict[str, Any]]:
+        return self._daily(rows, date, inverse=True, authenticate_fn=authenticate_fn)
+
+
+def load_spec(relative_path: str, *, root: Path = ROOT) -> dict[str, Any]:
+    raw = _read_authenticated(relative_path, root=root, prefix='Repair')
+    return json.loads(raw.decode('utf-8'))
+
+
+def load_layer(relative_path: str, *, root: Path = ROOT) -> RepairLayer:
+    return RepairLayer(load_spec(relative_path, root=root), root=root)
