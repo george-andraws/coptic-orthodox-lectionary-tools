@@ -26,11 +26,11 @@ RULES = {
         rule['reader_ref'],
         rule['capture'],
     )
-    for ident, rule in _LAYER.spec['exact_corpus']['rules'].items()
+    for ident, rule in _LAYER.spec['exact_snapshot']['witness_rules']['rules'].items()
 }
 _ANNOTATION_IDS = {
     note['constant_name']: note['match']['identity_key']
-    for note in _LAYER.spec['exact_corpus']['annotations']
+    for note in _LAYER.spec['exact_snapshot']['witness_rules']['annotations']
 }
 OTTAWA_JER = _ANNOTATION_IDS['OTTAWA_JER']
 OTTAWA_SIR = _ANNOTATION_IDS['OTTAWA_SIR']

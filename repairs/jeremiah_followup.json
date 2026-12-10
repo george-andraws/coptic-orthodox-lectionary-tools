@@ -1,7 +1,7 @@
 {
   "schema": "lectionary-repair-spec-v1",
   "name": "jeremiah_followup",
-  "mode": "exact_corpus",
+  "mode": "exact_snapshot",
   "error_prefix": "Jeremiah follow-up",
   "marker": "jeremiah_followup_json",
   "fixture": {
@@ -59,229 +59,238 @@
       "sha256": "3df9b56dcb51004af89cbe8e67db6a93818ab4669ebde20a9f9cccf70beed85f"
     }
   ],
-  "exact_corpus": {
-    "fixture_reverse_key": "reverse",
-    "fixture_daily_key": "daily",
-    "daily_layout": "by_year",
-    "drift_error": "Jeremiah follow-up complete source/context/lifecycle/coordinate/order drift",
-    "wrong_date_error": "Jeremiah follow-up wrong daily date",
-    "membership": {
-      "row_count": 12308,
-      "predecessor_rows": 12300,
-      "additions": 8,
-      "removals": 0
-    },
-    "proof_base": {
-      "version": "1.3.13",
-      "source_path": "sources/jeremiah-followup-1.3.13/source-facts.json",
-      "source_sha256": "de85c7763eb0f0b221c30f8423152eb8ac210fa48a98d07e047ed43b6614d465",
-      "evidence_kind": "factual_receipt_not_public_service_body",
-      "fresh_app_verification": false
-    },
-    "default_source": {
-      "source_family": "jeremiah_followup_qualification",
-      "source_kind": "factual_source_receipt",
-      "source_title": "Jeremiah source/edition qualification",
-      "source_edition": "Named source only",
-      "source_locator": "sources/jeremiah-followup-1.3.13/source-facts.json",
-      "proof_key": "jeremiah_followup"
-    },
-    "hold_spec": {
-      "kind": "inactive_original_transcription",
-      "extra_proof_fields": {
-        "qualification": "Preserved source witness, not a current Reader appointment; no historical removal date asserted"
-      },
-      "set_fields": {
-        "active": false,
-        "current_status": "historical_witness",
-        "removed_marker": "inactive_original_jeremiah_1.3.13"
+  "exact_snapshot": {
+    "reverse": {
+      "fixture_key": "reverse",
+      "scope": "full",
+      "drift_error": "Jeremiah follow-up complete source/context/lifecycle/coordinate/order drift",
+      "membership": {
+        "row_count": 12308,
+        "predecessor_rows": 12300,
+        "additions": 8,
+        "removals": 0
       }
     },
-    "witness_variants": {
-      "api": {
-        "kind": "inactive_corrected_api_witness",
-        "ref_field": "api_ref",
-        "active": false,
-        "current_status": "historical_witness",
-        "removed_marker": "inactive_api_variant_1.3.13",
+    "daily": {
+      "fixture_key": "daily",
+      "daily_layout": "by_year",
+      "drift_error": "Jeremiah follow-up complete source/context/lifecycle/coordinate/order drift",
+      "wrong_date_error": "Jeremiah follow-up wrong daily date",
+      "renumber_reading_order": true
+    },
+    "witness_rules": {
+      "proof_base": {
+        "version": "1.3.13",
+        "source_path": "sources/jeremiah-followup-1.3.13/source-facts.json",
+        "source_sha256": "de85c7763eb0f0b221c30f8423152eb8ac210fa48a98d07e047ed43b6614d465",
+        "evidence_kind": "factual_receipt_not_public_service_body",
+        "fresh_app_verification": false
+      },
+      "default_source": {
+        "source_family": "jeremiah_followup_qualification",
+        "source_kind": "factual_source_receipt",
+        "source_title": "Jeremiah source/edition qualification",
+        "source_edition": "Named source only",
+        "source_locator": "sources/jeremiah-followup-1.3.13/source-facts.json",
+        "proof_key": "jeremiah_followup"
+      },
+      "hold_spec": {
+        "kind": "inactive_original_transcription",
         "extra_proof_fields": {
-          "qualification": "API literal preserved separately; Reader controls current selection. Printed labels are not a general cross-edition equivalence map."
+          "qualification": "Preserved source witness, not a current Reader appointment; no historical removal date asserted"
         },
-        "occasion_source_paths": {
-          "Good Friday": "sources/katameros-api/Core/Factories/Feasts/PaschaFriday.cs"
-        },
-        "default_source_path": "sources/katameros-api/Core/Factories/Feasts/PaschaThursday.cs",
-        "source_locator_template": "{path}:line {line}; source_literal={literal}",
-        "source_family": "katameros_api_jeremiah_variant",
-        "source_kind": "pascha_day_hour",
-        "source_title": "Corrected Katameros API transcription (inactive)",
-        "source_edition": "Literal API constructor; edition alignment not universally certified",
-        "if_present_fields": {
-          "provenance": "Source-qualified API transcription retained inactive",
-          "authority_tier": "working_local_source"
-        },
-        "span_convention": "api_literal_reference",
-        "span_validation_basis": "Literal source appointment; edition-specific qualifications in jeremiah_followup_json"
+        "set_fields": {
+          "active": false,
+          "current_status": "historical_witness",
+          "removed_marker": "inactive_original_jeremiah_1.3.13"
+        }
       },
-      "reader": {
-        "kind": "reader_current_appointment",
-        "ref_field": "reader_ref",
-        "lxx_override_field": "lxx_ref",
-        "active": true,
-        "current_status": "current_confirmed_coptic_reader",
-        "removed_marker": "",
-        "extra_proof_fields": {
-          "qualification": "API literal preserved separately; Reader controls current selection. Printed labels are not a general cross-edition equivalence map."
+      "witness_variants": {
+        "api": {
+          "kind": "inactive_corrected_api_witness",
+          "ref_field": "api_ref",
+          "active": false,
+          "current_status": "historical_witness",
+          "removed_marker": "inactive_api_variant_1.3.13",
+          "extra_proof_fields": {
+            "qualification": "API literal preserved separately; Reader controls current selection. Printed labels are not a general cross-edition equivalence map."
+          },
+          "occasion_source_paths": {
+            "Good Friday": "sources/katameros-api/Core/Factories/Feasts/PaschaFriday.cs"
+          },
+          "default_source_path": "sources/katameros-api/Core/Factories/Feasts/PaschaThursday.cs",
+          "source_locator_template": "{path}:line {line}; source_literal={literal}",
+          "source_family": "katameros_api_jeremiah_variant",
+          "source_kind": "pascha_day_hour",
+          "source_title": "Corrected Katameros API transcription (inactive)",
+          "source_edition": "Literal API constructor; edition alignment not universally certified",
+          "if_present_fields": {
+            "provenance": "Source-qualified API transcription retained inactive",
+            "authority_tier": "working_local_source"
+          },
+          "span_convention": "api_literal_reference",
+          "span_validation_basis": "Literal source appointment; edition-specific qualifications in jeremiah_followup_json"
         },
-        "capture_fields": {
-          "archived_body_publicly_distributed": false,
-          "recurring_proper": true,
-          "attestation": "Retained named service, not fresh shipped-year observations"
+        "reader": {
+          "kind": "reader_current_appointment",
+          "ref_field": "reader_ref",
+          "lxx_override_field": "lxx_ref",
+          "active": true,
+          "current_status": "current_confirmed_coptic_reader",
+          "removed_marker": "",
+          "extra_proof_fields": {
+            "qualification": "API literal preserved separately; Reader controls current selection. Printed labels are not a general cross-edition equivalence map."
+          },
+          "capture_fields": {
+            "archived_body_publicly_distributed": false,
+            "recurring_proper": true,
+            "attestation": "Retained named service, not fresh shipped-year observations"
+          },
+          "source_locator_template": "{source_path}#/captures/{capture}; archived sha256={archived_sha256}; full capture retained privately",
+          "source_family": "coptic_reader_jeremiah_followup",
+          "source_kind": "pascha_day_hour",
+          "source_title": "Retained Coptic Reader Holy Pascha appointment",
+          "source_edition": "Reader printed English label; named Brenton alignment only where explicitly qualified",
+          "if_present_fields": {
+            "provenance": "Reader-priority named Holy Pascha recurring proper; retained capture, not new yearly attestation",
+            "authority_tier": "primary_reader_source"
+          },
+          "append_brenton_when_different_lxx": true,
+          "span_convention": "modern_english_reference",
+          "span_validation_basis": "Literal source appointment; edition-specific qualifications in jeremiah_followup_json"
+        }
+      },
+      "rules": {
+        "rid_0946df3427160b8ebe38": {
+          "api_ref": "Exod 12:1-14",
+          "api_literal": "2.12:1-14",
+          "line": 80,
+          "reader_ref": "Exod 12:1-14",
+          "capture": "reader_good_friday_eleventh"
         },
-        "source_locator_template": "{source_path}#/captures/{capture}; archived sha256={archived_sha256}; full capture retained privately",
-        "source_family": "coptic_reader_jeremiah_followup",
-        "source_kind": "pascha_day_hour",
-        "source_title": "Retained Coptic Reader Holy Pascha appointment",
-        "source_edition": "Reader printed English label; named Brenton alignment only where explicitly qualified",
-        "if_present_fields": {
-          "provenance": "Reader-priority named Holy Pascha recurring proper; retained capture, not new yearly attestation",
-          "authority_tier": "primary_reader_source"
+        "rid_2f2ca45446d156914dd8": {
+          "api_ref": "Lev 23:5-12",
+          "api_literal": "3.23:5-12",
+          "line": 81,
+          "reader_ref": null,
+          "capture": "reader_good_friday_eleventh"
         },
-        "append_brenton_when_different_lxx": true,
-        "span_convention": "modern_english_reference",
-        "span_validation_basis": "Literal source appointment; edition-specific qualifications in jeremiah_followup_json"
-      }
-    },
-    "rules": {
-      "rid_0946df3427160b8ebe38": {
-        "api_ref": "Exod 12:1-14",
-        "api_literal": "2.12:1-14",
-        "line": 80,
-        "reader_ref": "Exod 12:1-14",
-        "capture": "reader_good_friday_eleventh"
+        "rid_f231e32d73929615cd22": {
+          "api_ref": "Jer 7:2-15",
+          "api_literal": "24.7:2-15",
+          "line": 51,
+          "reader_ref": "Jer 7:1-15",
+          "capture": "reader_great_thursday_sixth"
+        },
+        "rid_96f759a6c378438099f0": {
+          "api_ref": "Sir 12:13-13:1",
+          "api_literal": "73.12:13-13:1",
+          "line": 53,
+          "reader_ref": "Sir 12:13-13:1",
+          "capture": "reader_great_thursday_sixth"
+        },
+        "rid_6d48106270b82e0e3bd4": {
+          "api_ref": null,
+          "api_literal": "24.9:6-10",
+          "line": 107,
+          "reader_ref": "Jer 9:7-11",
+          "capture": "reader_eve_friday_ninth",
+          "lxx_ref": "Jer 9:6-10"
+        }
       },
-      "rid_2f2ca45446d156914dd8": {
-        "api_ref": "Lev 23:5-12",
-        "api_literal": "3.23:5-12",
-        "line": 81,
-        "reader_ref": null,
-        "capture": "reader_good_friday_eleventh"
-      },
-      "rid_f231e32d73929615cd22": {
-        "api_ref": "Jer 7:2-15",
-        "api_literal": "24.7:2-15",
-        "line": 51,
-        "reader_ref": "Jer 7:1-15",
-        "capture": "reader_great_thursday_sixth"
-      },
-      "rid_96f759a6c378438099f0": {
-        "api_ref": "Sir 12:13-13:1",
-        "api_literal": "73.12:13-13:1",
-        "line": 53,
-        "reader_ref": "Sir 12:13-13:1",
-        "capture": "reader_great_thursday_sixth"
-      },
-      "rid_6d48106270b82e0e3bd4": {
-        "api_ref": null,
-        "api_literal": "24.9:6-10",
-        "line": 107,
-        "reader_ref": "Jer 9:7-11",
-        "capture": "reader_eve_friday_ninth",
-        "lxx_ref": "Jer 9:6-10"
-      }
-    },
-    "annotations": [
-      {
-        "name": "ottawa_jer",
-        "constant_name": "OTTAWA_JER",
-        "match": {
+      "annotations": [
+        {
+          "name": "ottawa_jer",
+          "constant_name": "OTTAWA_JER",
+          "match": {
+            "identity_key": "rid_000333f2b55f4f89b928",
+            "source_family": "holy_pascha",
+            "source_kind": "pascha_source_text",
+            "occasion": "Great Thursday Eve"
+          },
+          "kind": "ottawa_historical_service_and_edition",
+          "proof_fields": {
+            "printed_reference": "Jer 9:7-11",
+            "brenton": "Jer 9:6-10",
+            "printed_page": 511,
+            "active": false,
+            "qualification": "Ottawa heading explicitly Eve of Good Friday; historical witness remains inactive"
+          },
+          "set_fields": {
+            "pascha_service": "eve_of_friday",
+            "pascha_offset_days": -3,
+            "display_occasion": "Eve of Friday",
+            "display_label": "Eve of Good Friday",
+            "canonical_lxx_ref": "Jer 9:6-10"
+          },
+          "span_updates": {
+            "canonical_lxx_ref": "Jer 9:6-10",
+            "validation_basis": "Named Brenton counterpart; Ottawa printed reference retained"
+          }
+        },
+        {
+          "name": "ottawa_sir",
+          "constant_name": "OTTAWA_SIR",
+          "match": {
+            "identity_key": "rid_95b8bc94505475351957",
+            "source_family": "holy_pascha",
+            "source_kind": "pascha_source_text",
+            "occasion": "Great Thursday"
+          },
+          "kind": "ottawa_printed_heading_body_discrepancy",
+          "proof_fields": {
+            "printed_reference": "Sir 23:7-14",
+            "body_counterpart": "Sir 12:13-13:1",
+            "printed_page": 401,
+            "active": false,
+            "qualification": "Sixth Hour of Great Thursday unchanged; printed heading preserved, not a new current appointment"
+          }
+        },
+        {
+          "name": "psalm",
+          "constant_name": "PSALM",
+          "match": {
+            "identity_key": "rid_fa44089aa2993cc17312"
+          },
+          "kind": "named_brenton_covering_annotation",
+          "proof_fields": {
+            "canonical_mt_ref": "Ps 41:5,41:10",
+            "brenton_covering_ref": "Ps 40:6; Ps 40:11",
+            "source_order": "Psalm 41:10, 5",
+            "brenton_source_order": "Ps 40:11; Ps 40:6",
+            "qualification": "Named English Brenton covering loci, not universal whole-verse LXX equivalence"
+          },
+          "set_fields": {
+            "canonical_lxx_ref": "Ps 40:6; Ps 40:11",
+            "display_ref": "Ps 41:5,41:10 (Brenton covering locus Ps 40:6; Ps 40:11)"
+          },
+          "proof_copy_field": "edition_psalm_covering_json",
+          "span_updates": {
+            "canonical_lxx_ref": "Ps 40:6; Ps 40:11",
+            "validation_basis": "Named Brenton covering locus; source order retained separately",
+            "confidence": "bounded_parallel_locus_not_exact_edition_equivalence"
+          }
+        }
+      ],
+      "original_context_targets": [
+        {
+          "identity_key": "rid_fa44089aa2993cc17312",
+          "predecessor_match": {}
+        },
+        {
           "identity_key": "rid_000333f2b55f4f89b928",
-          "source_family": "holy_pascha",
-          "source_kind": "pascha_source_text",
-          "occasion": "Great Thursday Eve"
+          "predecessor_match": {
+            "source_family": "holy_pascha"
+          }
         },
-        "kind": "ottawa_historical_service_and_edition",
-        "proof_fields": {
-          "printed_reference": "Jer 9:7-11",
-          "brenton": "Jer 9:6-10",
-          "printed_page": 511,
-          "active": false,
-          "qualification": "Ottawa heading explicitly Eve of Good Friday; historical witness remains inactive"
-        },
-        "set_fields": {
-          "pascha_service": "eve_of_friday",
-          "pascha_offset_days": -3,
-          "display_occasion": "Eve of Friday",
-          "display_label": "Eve of Good Friday",
-          "canonical_lxx_ref": "Jer 9:6-10"
-        },
-        "span_updates": {
-          "canonical_lxx_ref": "Jer 9:6-10",
-          "validation_basis": "Named Brenton counterpart; Ottawa printed reference retained"
-        }
-      },
-      {
-        "name": "ottawa_sir",
-        "constant_name": "OTTAWA_SIR",
-        "match": {
+        {
           "identity_key": "rid_95b8bc94505475351957",
-          "source_family": "holy_pascha",
-          "source_kind": "pascha_source_text",
-          "occasion": "Great Thursday"
-        },
-        "kind": "ottawa_printed_heading_body_discrepancy",
-        "proof_fields": {
-          "printed_reference": "Sir 23:7-14",
-          "body_counterpart": "Sir 12:13-13:1",
-          "printed_page": 401,
-          "active": false,
-          "qualification": "Sixth Hour of Great Thursday unchanged; printed heading preserved, not a new current appointment"
+          "predecessor_match": {
+            "source_family": "holy_pascha"
+          }
         }
-      },
-      {
-        "name": "psalm",
-        "constant_name": "PSALM",
-        "match": {
-          "identity_key": "rid_fa44089aa2993cc17312"
-        },
-        "kind": "named_brenton_covering_annotation",
-        "proof_fields": {
-          "canonical_mt_ref": "Ps 41:5,41:10",
-          "brenton_covering_ref": "Ps 40:6; Ps 40:11",
-          "source_order": "Psalm 41:10, 5",
-          "brenton_source_order": "Ps 40:11; Ps 40:6",
-          "qualification": "Named English Brenton covering loci, not universal whole-verse LXX equivalence"
-        },
-        "set_fields": {
-          "canonical_lxx_ref": "Ps 40:6; Ps 40:11",
-          "display_ref": "Ps 41:5,41:10 (Brenton covering locus Ps 40:6; Ps 40:11)"
-        },
-        "proof_copy_field": "edition_psalm_covering_json",
-        "span_updates": {
-          "canonical_lxx_ref": "Ps 40:6; Ps 40:11",
-          "validation_basis": "Named Brenton covering locus; source order retained separately",
-          "confidence": "bounded_parallel_locus_not_exact_edition_equivalence"
-        }
-      }
-    ],
-    "original_context_targets": [
-      {
-        "identity_key": "rid_fa44089aa2993cc17312",
-        "predecessor_match": {}
-      },
-      {
-        "identity_key": "rid_000333f2b55f4f89b928",
-        "predecessor_match": {
-          "source_family": "holy_pascha"
-        }
-      },
-      {
-        "identity_key": "rid_95b8bc94505475351957",
-        "predecessor_match": {
-          "source_family": "holy_pascha"
-        }
-      }
-    ],
+      ]
+    },
     "recognize_any": [
       {
         "has_key": "jeremiah_followup_json"

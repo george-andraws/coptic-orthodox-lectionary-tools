@@ -406,3 +406,226 @@ def test_engine_retire_add_append_disclosure_and_daily_ops(tmp_path):
     day_restored = layer.restore_daily(day_after, '2026-04-11')
     assert day_restored == day_before
     assert day_restored[0]['foreign'] == 'x'
+
+
+def test_engine_path_and_assertion_error_guards(tmp_path):
+    (tmp_path / 'sources').mkdir()
+    sample = tmp_path / 'sources' / 'sample.txt'
+    sample.write_bytes(b'First\nSecond line\n')
+    fix = tmp_path / 'sources' / 'fix.json'
+    fix_bytes = json.dumps({'reverse_rows': [], 'daily': {}}).encode('utf-8')
+    fix.write_bytes(fix_bytes)
+
+    for bad_path in ('', '/abs/path', 'a\\b', '../escape'):
+        with pytest.raises(ValueError, match='escape'):
+            repair_engine._read_authenticated(bad_path, root=tmp_path, prefix='GUARD')
+
+    with pytest.raises(ValueError, match='Requires proof document|Assertion requires proof document'):
+        repair_engine._resolve_proof_path({'path_from_proof': ['k']}, None)
+    with pytest.raises(ValueError, match='resolve to a string'):
+        repair_engine._resolve_proof_path({'path_from_proof': ['k']}, {'k': 123})
+    with pytest.raises(ValueError, match='requires path or path_from_proof'):
+        repair_engine._resolve_proof_path({}, None)
+
+    base_spec = {
+        'schema': 'lectionary-repair-spec-v1',
+        'name': 'GUARD',
+        'error_prefix': 'GUARD',
+        'fixture': {'path': 'sources/fix.json', 'sha256': _sha(fix_bytes)},
+        'assertions': [],
+    }
+    with pytest.raises(ValueError, match='schema'):
+        repair_engine.RepairLayer({'schema': 'wrong', 'fixture': base_spec['fixture']}, root=tmp_path)
+    with pytest.raises(ValueError, match='does not declare membership verification'):
+        repair_engine.RepairLayer(base_spec, root=tmp_path).verify_membership([])
+
+    for assertion in (
+        {'type': 'file_contains', 'path': 'sources/sample.txt', 'substring': 'Missing'},
+        {'type': 'file_line_equals', 'path': 'sources/sample.txt', 'line': 99, 'expected': 'x'},
+        {'type': 'file_line_contains', 'path': 'sources/sample.txt', 'line': 1, 'substring': 'Nope'},
+        {'type': 'file_line_startswith', 'path': 'sources/sample.txt', 'line': 1, 'prefix': 'Nope'},
+        {'type': 'unknown_assertion'},
+    ):
+        bad = copy.deepcopy(base_spec)
+        bad['assertions'] = [assertion]
+        with pytest.raises(ValueError, match='GUARD'):
+            repair_engine.RepairLayer(bad, root=tmp_path).authenticate()
+
+
+def test_engine_edit_templates_positions_and_date_scoped_ops(tmp_path):
+    fixture_data = {
+        'reverse_rows': [
+            {'identity_key': 'rid_a', 'source_locator': 'loc:a', 'source_disclosure': '[{"source_family":"f"}]'},
+            {'identity_key': 'rid_b', 'source_locator': 'loc:b', 'source_disclosure': '[]'},
+        ],
+        'daily': {
+            '2026-01-01': [
+                {'identity_key': 'rid_a', 'reading_order': 1, 'source_disclosure': '[]'},
+                {'identity_key': 'rid_b', 'reading_order': 2, 'source_disclosure': '[]'},
+            ],
+            '2026-01-02': [
+                {'identity_key': 'rid_a', 'reading_order': 1, 'source_disclosure': '[]'},
+                {'identity_key': 'rid_b', 'reading_order': 2, 'source_disclosure': '[]'},
+            ],
+        },
+    }
+    fix_bytes = json.dumps(fixture_data).encode('utf-8')
+    (tmp_path / 'fix.json').write_bytes(fix_bytes)
+
+    with pytest.raises(ValueError, match='Unsupported match_mode'):
+        repair_engine._row_matches({'identity_key': 'rid_a'}, {'identity_key': 'rid_a'}, 'bad_mode')
+    with pytest.raises(ValueError, match='Unsupported disclosure mode'):
+        repair_engine._apply_row_edit(
+            {'source_disclosure': '[]'},
+            {'op': 'attach_disclosure_note', 'disclosure_key': 'k', 'mode': 'bad'},
+            None,
+            None,
+        )
+    with pytest.raises(ValueError, match='requires proof'):
+        repair_engine._apply_row_edit(
+            {'source_disclosure': '[]'},
+            {'op': 'attach_disclosure_note', 'disclosure_key': 'k', 'include_proof': True},
+            None,
+            None,
+        )
+    with pytest.raises(ValueError, match='Unsupported row edit op'):
+        repair_engine._apply_row_edit({}, {'op': 'bad_op'}, None, None)
+
+    for bad_pos in ({'after_identity_key': 'missing'}, 'bad_pos'):
+        with pytest.raises(ValueError, match='anchor not found|Unsupported add_row position'):
+            repair_engine._insert_at_position([{'identity_key': 'x'}], {'identity_key': 'y'}, bad_pos)
+
+    with pytest.raises(ValueError, match='requires row or from_identity_key'):
+        repair_engine._materialize_added_row({'op': 'add_row'}, [], None, None)
+    with pytest.raises(ValueError, match='template not unique'):
+        repair_engine._materialize_added_row({'op': 'add_row', 'from_identity_key': 'missing'}, [], None, None)
+
+    spec = {
+        'schema': 'lectionary-repair-spec-v1',
+        'name': 'EDITS',
+        'error_prefix': 'EDITS',
+        'fixture': {'path': 'fix.json', 'sha256': _sha(fix_bytes)},
+        'reverse': {
+            'match_mode': 'identity_key',
+            'edits': [
+                {'op': 'set_fields', 'target_identity_keys': ['rid_a'], 'fields': {'note_flag': 'yes'}},
+                {
+                    'op': 'add_row',
+                    'from_identity_key': 'rid_b',
+                    'position': {'index': 0},
+                    'fields': {'identity_key': 'rid_top', 'source_locator': 'loc:top'},
+                    'post_edits': [{'op': 'set_fields', 'fields': {'tag': 'cloned'}}],
+                },
+                {
+                    'op': 'add_row',
+                    'position': {'before_identity_key': 'rid_b'},
+                    'row': {'identity_key': 'rid_mid', 'source_locator': 'loc:mid', 'source_disclosure': '[]'},
+                },
+            ],
+        },
+        'daily': {
+            'edits': [
+                {'op': 'remove_from_daily', 'target_identity_keys': ['rid_a'], 'dates': ['2026-01-01']},
+                {'op': 'set_fields', 'target_identity_keys': ['rid_b'], 'fields': {'daily_note': 'kept'}},
+            ],
+        },
+    }
+    layer = repair_engine.RepairLayer(spec, root=tmp_path)
+    rev_after = layer.project_rows(copy.deepcopy(fixture_data['reverse_rows']))
+    assert [r['identity_key'] for r in rev_after] == ['rid_top', 'rid_a', 'rid_mid', 'rid_b']
+    assert rev_after[0]['tag'] == 'cloned'
+    assert rev_after[1]['note_flag'] == 'yes'
+    assert layer.restore_rows(rev_after) == fixture_data['reverse_rows']
+
+    # Date-scoped removal applies on 2026-01-01 and leaves rid_a intact on 2026-01-02
+    day1_after = layer.project_rows(copy.deepcopy(fixture_data['daily']['2026-01-01']), date='2026-01-01')
+    assert [r['identity_key'] for r in day1_after] == ['rid_b']
+    assert layer.restore_rows(day1_after, date='2026-01-01') == fixture_data['daily']['2026-01-01']
+
+    day2_after = layer.project_rows(copy.deepcopy(fixture_data['daily']['2026-01-02']), date='2026-01-02')
+    assert [r['identity_key'] for r in day2_after] == ['rid_a', 'rid_b']
+    assert layer.restore_rows(day2_after, date='2026-01-02') == fixture_data['daily']['2026-01-02']
+
+    with pytest.raises(ValueError, match='Template placeholder requires lookup entry'):
+        repair_engine._render_template('$lookup.line', lookup=None)
+    with pytest.raises(ValueError, match='Unsupported literal appointment reference'):
+        repair_engine._parse_single_span('Bad Ref', 'Bad Ref', 'm', 'b')
+
+
+def test_engine_variant_and_reorder_error_guards(tmp_path):
+    # Synthetic variant_groups guards: unchanged_error, no matching rule, unsupported kind
+    fix_path = tmp_path / 'var_fix.json'
+    base_row = {
+        'identity_key': 'rid_1', 'source_locator': 'loc:1', 'display_ref': 'NoSuffix',
+        'occasion': 'Occ', 'service_section': 'Sec', 'service_hour': 'Hr',
+        'slot': 'Sl', 'calendar_keys': 'ck', 'source_disclosure': '[]',
+    }
+    fix_bytes = json.dumps({'reverse_rows': [base_row], 'daily': {}}).encode('utf-8')
+    fix_path.write_bytes(fix_bytes)
+    var_spec = {
+        'schema': 'lectionary-repair-spec-v1', 'name': 'VAR', 'error_prefix': 'VAR', 'mode': 'variant_groups',
+        'fixture': {'path': 'var_fix.json', 'sha256': _sha(fix_bytes)},
+        'variant_groups': {'context_fields': ['occasion', 'service_section', 'service_hour', 'slot', 'calendar_keys']},
+        'variant_rules': [{'kind': 'strip_display_ref_suffix', 'split_before': ' (Reader', 'unchanged_error': 'missing suffix'}],
+    }
+    with pytest.raises(ValueError, match='missing suffix'):
+        repair_engine.RepairLayer(var_spec, root=tmp_path).project_rows([base_row])
+
+    var_spec['variant_rules'] = [{'kind': 'strip_display_ref_suffix', 'match': {'identity_key': 'other'}, 'split_before': 'x'}]
+    with pytest.raises(ValueError, match='no matching variant rule'):
+        repair_engine.RepairLayer(var_spec, root=tmp_path).project_rows([base_row])
+
+    var_spec['variant_rules'] = [{'kind': 'unknown_variant_kind'}]
+    with pytest.raises(ValueError, match='unsupported variant rule kind'):
+        repair_engine.RepairLayer(var_spec, root=tmp_path).project_rows([base_row])
+
+    # Ambiguous source context in variant_groups (shares id with target A & context+locator with target B)
+    row_a = dict(base_row, identity_key='rid_a', source_locator='loc:a', display_ref='Ref A (Reader x)')
+    row_b = dict(base_row, identity_key='rid_b', source_locator='loc:b', display_ref='Ref B (Reader y)')
+    ambig_bytes = json.dumps({'reverse_rows': [row_a, row_b], 'daily': {}}).encode('utf-8')
+    fix_path.write_bytes(ambig_bytes)
+    ambig_spec = {
+        'schema': 'lectionary-repair-spec-v1', 'name': 'AMB', 'error_prefix': 'AMB', 'mode': 'variant_groups',
+        'fixture': {'path': 'var_fix.json', 'sha256': _sha(ambig_bytes)},
+        'variant_groups': {'context_fields': ['occasion', 'service_section', 'service_hour', 'slot', 'calendar_keys']},
+        'variant_rules': [{'kind': 'strip_display_ref_suffix', 'split_before': ' (Reader'}],
+    }
+    mixed = dict(row_b, identity_key='rid_a')
+    with pytest.raises(ValueError, match='ambiguous source context'):
+        repair_engine.RepairLayer(ambig_spec, root=tmp_path).project_rows([mixed, row_b])
+
+    rev_layer = repair_engine.load_layer('repairs/revelation_release.json')
+    baseline_rev = rev_layer.baseline()['reverse_rows']
+
+    # Conflicting foreign fields when restoring expanded N->1 variants
+    projected = rev_layer.project_rows(baseline_rev)
+    pair = [r for r in projected if r.get('identity_key') in {'rid_8ae616e6b96572e37bd9', 'rid_2ff09fc69f914e41893d'}]
+    assert len(pair) == 2
+    pair[0]['foreign_conflict'] = 'a'
+    pair[1]['foreign_conflict'] = 'b'
+    with pytest.raises(ValueError, match='conflicting foreign fields'):
+        rev_layer.restore_rows(projected)
+
+    # daily_reorder incomplete & ambiguous guards + custom authenticate_fn
+    gf_layer = repair_engine.load_layer('repairs/good_friday_order.json')
+    gf_rows = gf_layer.baseline()['daily']['2026-04-10']
+    reordered = gf_layer.apply_daily_reorder(gf_rows)
+    called = []
+    assert gf_layer.restore_daily_order(reordered, '2026-04-10', authenticate_fn=lambda: called.append(1)) == gf_rows
+    assert called == [1]
+
+    with pytest.raises(ValueError, match='quartet incomplete'):
+        gf_layer.apply_daily_reorder([r for r in gf_rows if r.get('canonical_mt_ref') != 'Matt 27:57-61'])
+
+    dup_ref = copy.deepcopy(gf_rows)
+    twelfth_first = next(r for r in dup_ref if r.get('service_section') == 'Twelfth Hour' and r.get('slot') == 'Gospel')
+    twelfth_first['canonical_mt_ref'] = 'Mark 15:42-16:1'
+    with pytest.raises(ValueError, match='selection ambiguous'):
+        gf_layer.apply_daily_reorder(dup_ref)
+
+    # exact_snapshot _run_auth fallback when authenticate_fn returns None
+    jf_layer = repair_engine.load_layer('repairs/jeremiah_followup.json')
+    jf_day = jf_layer.baseline()['daily']['2026']['2026-04-09']
+    projected_day = jf_layer.project_rows(jf_day, date='2026-04-09', authenticate_fn=lambda: None)
+    assert jf_layer.restore_rows(projected_day, date='2026-04-09', authenticate_fn=lambda: None) == jf_day
+
