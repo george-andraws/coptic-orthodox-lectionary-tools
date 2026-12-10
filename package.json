@@ -8,7 +8,8 @@
     "test:python:fast": "uv run --python 3.11 --with-requirements requirements-test.txt python -m pytest -n 2 --dist=loadfile -m \"not slow\"",
     "test:node": "uv run --python 3.11 --with-requirements requirements-test.txt node --test --test-concurrency=2 tests/*.test.cjs tests/test_*.js",
     "test:node:fast": "uv run --python 3.11 --with-requirements requirements-test.txt node --test --test-concurrency=2 tests/lent_matins_prophecies.test.cjs tests/npm_calendar_boundary_order.test.cjs tests/npm_covenant_thursday_coexistence.test.cjs tests/npm_daily_stage_order.test.cjs tests/npm_good_friday_gospel_order.test.cjs tests/npm_mark_followup.test.cjs tests/npm_mesra_user_correction.test.cjs tests/npm_pascha_daily.test.cjs tests/npm_psalmody.test.cjs tests/npm_psalmody_order.test.cjs tests/npm_review_release.test.cjs tests/npm_review_repair_transport.test.cjs tests/npm_runtime_contract.test.cjs tests/npm_schema_documentation.test.cjs tests/npm_service_appointment_order.test.cjs tests/npm_source_priority.test.cjs tests/synaxarium.test.cjs tests/test_authoritative_release.js tests/test_npm_package_corrections.js",
-    "verify:package": "uv run --python 3.11 --with-requirements requirements-test.txt node scripts/verify_package_reproducible.mjs"
+    "verify:package": "uv run --python 3.11 --with-requirements requirements-test.txt node scripts/verify_package_reproducible.mjs",
+    "release:receipt": "uv run --python 3.11 --with-requirements requirements-test.txt python scripts/generate_release_receipt.py"
   },
   "engines": {
     "node": ">=22"
