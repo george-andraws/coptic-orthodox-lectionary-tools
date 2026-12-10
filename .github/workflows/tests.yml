@@ -26,6 +26,23 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uvx ruff@0.11.13 check .
 
+  package:
+    name: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          clean: true
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run verify:package
+        env:
+          LECTIONARY_DISABLE_VAULT_PUBLISH: '1'
+
   python:
     name: python (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest

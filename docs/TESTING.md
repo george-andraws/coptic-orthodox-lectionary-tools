@@ -38,7 +38,14 @@ npm run test:python
 npm run test:node
 npm run test:python:fast
 npm run test:node:fast
+npm run verify:package
 ```
+
+`npm run verify:package` verifies package reproducibility (Rule 3) on a clean tree:
+it rebuilds `@andraws/lectionary-data` inside uv, verifies every file under
+`packages/lectionary-data` matches the committed bytes (allowing only
+`meta.json`'s `source_repo_commit` and `generated_at` to differ), and always
+restores `packages/lectionary-data`.
 
 `npm test` inside `packages/lectionary-data` runs the full Node inventory,
 including the disposable builder and packed archive tests. These commands
@@ -77,6 +84,7 @@ result for their head commit. A newer push to the same branch cancels the older
 run. Jobs:
 
 - `lint`: runs `uvx ruff@0.11.13 check .` using `ruff.toml` (conservative pyflakes `F` and syntax-error `E9` checks only, excluding immutable evidence directories `sources/`, `audit_artifacts/`, `tests/fixtures/`, generated `out/`, and `packages/`).
+- `package`: runs `npm run verify:package` inside uv with a clean checkout and `15`-minute timeout, proving every file under `packages/lectionary-data` reproduces byte-identically (except `meta.json` `source_repo_commit` and `generated_at`).
 - `python (1/8)` … `python (8/8)`: `scripts/ci_test_shard.py` assigns every
   `tests/test_*.py` file to exactly one shard, so a new test file always runs.
   Each shard runs `pytest -n 2 --dist=loadfile` with Python 3.11 and the pinned

@@ -170,22 +170,12 @@ Every declarative spec and registry manifest is strictly validated on load (`Rep
 
 ## 8. Verification (Rule 3 Package Invariance)
 
-After any change to repair specs, `repair_engine.py`, or build scripts, prove that existing published package bytes are unchanged (or change only as intended for a versioned release):
+After any change to repair specs, `repair_engine.py`, `repair_schema.py`, or build scripts, prove that existing published package bytes are unchanged (or inspect any intended release diff):
 
-1. Commit all changes so the git tree is clean.
-2. Build the npm package with vault publishing disabled:
+1. Commit all changes so the git tree is clean (the verifier refuses dirty trees).
+2. Run the automated reproducibility check (this is the same command run by the `package` job in CI):
    ```bash
-   LECTIONARY_DISABLE_VAULT_PUBLISH=1 PYTHONHASHSEED=0 \
-     uv run --python 3.11 --with-requirements requirements-test.txt \
-     node scripts/build_npm_package.mjs
+   npm run verify:package
    ```
-3. Inspect package diffs:
-   ```bash
-   git diff --stat packages/
-   git diff packages/lectionary-data/meta.json
-   ```
-   Only `packages/lectionary-data/meta.json` may differ, and only in `source_repo_commit` and `generated_at`. Restore it with:
-   ```bash
-   git checkout -- packages/lectionary-data/meta.json
-   ```
-4. Run `LECTIONARY_DISABLE_VAULT_PUBLISH=1 npm test` before pushing.
+   `scripts/verify_package_reproducible.mjs` rebuilds `@andraws/lectionary-data` inside `uv` with `LECTIONARY_DISABLE_VAULT_PUBLISH=1` and `PYTHONHASHSEED=0`, verifies every file under `packages/lectionary-data` is byte-identical except `meta.json`'s `source_repo_commit` and `generated_at`, prints a summary (or byte/line diff details on mismatch), and always restores `packages/lectionary-data`.
+3. Run `LECTIONARY_DISABLE_VAULT_PUBLISH=1 npm test` before pushing.
