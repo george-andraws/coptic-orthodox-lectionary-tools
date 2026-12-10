@@ -43,6 +43,8 @@ python3 build_lectionary_reference.py
 PYTHONDONTWRITEBYTECODE=1 python3 verify_lectionary_queries.py
 ```
 
+Vault publishing is opt-in via `LECTIONARY_VAULT_DIR`: when unset, builders skip external vault writes as if `LECTIONARY_DISABLE_VAULT_PUBLISH=1` were set. When `LECTIONARY_VAULT_DIR` is set, builders publish under that directory (`LECTIONARY_VAULT_DATA` overrides the `data/` target for the crosswalk and chapter-index builders, and `LECTIONARY_DISABLE_VAULT_PUBLISH=1` always disables vault publishing).
+
 The main generated package lives under `out/`:
 
 - `out/data/` - generated CSV/JSONL data

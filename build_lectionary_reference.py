@@ -48,6 +48,7 @@ from matins_source_projection import (
     is_dated_matins_candidate,
     project_dated_matins_source,
 )
+from vault_paths import LECTIONARY_PACKAGE_SUBPATH, resolve_vault_target, vault_publish_disabled
 
 WORK = Path(__file__).resolve().parent
 SRC = WORK / 'sources'
@@ -57,14 +58,8 @@ OUT = WORK / 'out'
 DATA = OUT / 'data'
 SOURCES_OUT = OUT / 'sources'
 SCRIPTS = OUT / 'scripts'
-VAULT_PACKAGE = Path.home() / 'Library/CloudStorage/GoogleDrive-georgeandraws@gmail.com/My Drive/HermesAI/obsidian-vault/Hermes/04-Reference/Coptic Orthodox Lessons/References/Lectionary/Coptic Orthodox Lectionary Reference'
-
-
-def env_flag(name: str) -> bool:
-    return os.environ.get(name, '').strip().lower() in {'1', 'true', 'yes', 'on'}
-
-
-DISABLE_VAULT_PUBLISH = env_flag('LECTIONARY_DISABLE_VAULT_PUBLISH')
+VAULT_PACKAGE = resolve_vault_target(LECTIONARY_PACKAGE_SUBPATH)
+DISABLE_VAULT_PUBLISH = vault_publish_disabled(VAULT_PACKAGE)
 
 
 def normalize_copticchurch_title(value: str) -> str:
@@ -778,7 +773,7 @@ def write_query_script():
 
 def publish_verified_package() -> int:
     """Publish the verified local out/ package to the Obsidian reference package."""
-    if DISABLE_VAULT_PUBLISH:
+    if DISABLE_VAULT_PUBLISH or VAULT_PACKAGE is None:
         return 0
     published = 0
     for src_dir_name in ['data', 'scripts', 'sources']:
@@ -856,9 +851,9 @@ def main(preserve_legacy_passage_snapshot=False):
     (OUT/'BUILD_SUMMARY.json').write_text(json.dumps(summary,indent=2),encoding='utf-8')
     published_file_count = publish_verified_package()
     summary['published_file_count'] = published_file_count
-    summary['published_to'] = str(VAULT_PACKAGE) if not DISABLE_VAULT_PUBLISH else str(OUT)
+    summary['published_to'] = str(VAULT_PACKAGE) if (not DISABLE_VAULT_PUBLISH and VAULT_PACKAGE is not None) else str(OUT)
     (OUT/'BUILD_SUMMARY.json').write_text(json.dumps(summary,indent=2),encoding='utf-8')
-    if not DISABLE_VAULT_PUBLISH:
+    if not DISABLE_VAULT_PUBLISH and VAULT_PACKAGE is not None:
         shutil.copy2(OUT/'BUILD_SUMMARY.json', VAULT_PACKAGE / 'BUILD_SUMMARY.json')
     print(json.dumps(summary,indent=2))
 
