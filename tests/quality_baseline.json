@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "package_version": "1.3.13",
+  "confirmed_statuses": [
+    "current_confirmed_coptic_reader"
+  ],
+  "reason": "Initial quality ratchet baseline captured from committed @andraws/lectionary-data@1.3.13 package.",
+  "reverse_index": {
+    "total": 12308,
+    "by_status": {
+      "current_confirmed_by_fixture_equivalence": 1,
+      "current_confirmed_coptic_reader": 180,
+      "current_public_or_local_reference": 11639,
+      "current_working_source_not_coptic_reader_checked": 158,
+      "historical_candidate_removed": 93,
+      "historical_witness": 165,
+      "pending_coptic_reader_review": 31,
+      "pending_psalm_equivalence_unresolved": 34,
+      "superseded_by_annual_reader_identity_repair": 7
+    }
+  },
+  "daily": {
+    "2026": {
+      "total": 4101,
+      "by_status": {
+        "current_confirmed_coptic_reader": 154,
+        "current_public_or_local_reference": 3800,
+        "current_working_source_not_coptic_reader_checked": 139,
+        "pending_psalm_equivalence_unresolved": 8
+      }
+    },
+    "2027": {
+      "total": 4092,
+      "by_status": {
+        "current_confirmed_coptic_reader": 145,
+        "current_public_or_local_reference": 3782,
+        "current_working_source_not_coptic_reader_checked": 139,
+        "pending_psalm_equivalence_unresolved": 26
+      }
+    },
+    "2028": {
+      "total": 4119,
+      "by_status": {
+        "current_confirmed_coptic_reader": 158,
+        "current_public_or_local_reference": 3814,
+        "current_working_source_not_coptic_reader_checked": 139,
+        "pending_psalm_equivalence_unresolved": 8
+      }
+    }
+  }
+}

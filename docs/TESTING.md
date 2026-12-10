@@ -47,6 +47,19 @@ it rebuilds `@andraws/lectionary-data` inside uv, verifies every file under
 `meta.json`'s `source_repo_commit` and `generated_at` to differ), and always
 restores `packages/lectionary-data`.
 
+### Quality ratchet (`tests/quality_baseline.json`)
+
+`tests/test_quality_ratchet.py` runs in CI against `tests/quality_baseline.json`
+to prevent silent data-quality regressions:
+
+- It counts every `current_status` in `packages/lectionary-data/data/reverse_lectionary_index.jsonl`
+  and `packages/lectionary-data/data/daily/lectionary-{2026,2027,2028}.json`.
+- It fails if any confirmed count (`current_confirmed_coptic_reader`) falls, if any
+  non-confirmed count rises, or if any count differs from `tests/quality_baseline.json`.
+- Intentional changes (including status promotions that improve confirmation counts)
+  must update `tests/quality_baseline.json` in the same PR and explain the change
+  in the non-empty `reason` field.
+
 `npm test` inside `packages/lectionary-data` runs the full Node inventory,
 including the disposable builder and packed archive tests. These commands
 require a source checkout, as the published package excludes tests and builders.
